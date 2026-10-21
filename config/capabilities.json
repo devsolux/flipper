@@ -1,0 +1,893 @@
+{
+  "schema_version": 1,
+  "project_version": "1.0.0",
+  "prepared_on": "2026-10-21",
+  "runtime_authority": "firmware fixed registry and local ToolPolicy; this file is an audit inventory only",
+  "counts": {
+    "flipper_inventory": 47,
+    "flipper_implemented_source": 34,
+    "flipper_default_enabled": 9,
+    "flipper_opt_in": 25,
+    "flipper_removed": 12,
+    "flipper_not_implemented": 1,
+    "marauder_inventory": 62,
+    "marauder_implemented_optional_source": 1,
+    "marauder_not_implemented": 61
+  },
+  "flipper": [
+    {
+      "name": "ble_beacon",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_beacon_stop",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_hid_mouse",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_hid_press",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_hid_start",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_hid_stop",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_hid_type",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ble_info",
+      "module": "ble",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "c2_configure",
+      "module": "c2",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "RF command-and-control surface removed."
+    },
+    {
+      "name": "c2_ping",
+      "module": "c2",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "RF command-and-control surface removed."
+    },
+    {
+      "name": "c2_recv",
+      "module": "c2",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "RF command-and-control surface removed."
+    },
+    {
+      "name": "c2_send",
+      "module": "c2",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "RF command-and-control surface removed."
+    },
+    {
+      "name": "c2_status",
+      "module": "c2",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "RF command-and-control surface removed."
+    },
+    {
+      "name": "change_temperature",
+      "module": "building_mgmt",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Misleading building-management wrapper over RF C2 removed."
+    },
+    {
+      "name": "check_air_quality",
+      "module": "building_mgmt",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Misleading building-management wrapper over RF C2 removed."
+    },
+    {
+      "name": "execute_command",
+      "module": "administration",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Unrestricted remote command passthrough removed."
+    },
+    {
+      "name": "gpio_mode",
+      "module": "gpio",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "gpio_read",
+      "module": "gpio",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "gpio_set",
+      "module": "gpio",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "hvac_zone_status",
+      "module": "building_mgmt",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Misleading building-management wrapper over RF C2 removed."
+    },
+    {
+      "name": "ibutton_emulate",
+      "module": "ibutton",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ibutton_read",
+      "module": "ibutton",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ibutton_read_and_save",
+      "module": "ibutton",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ir_tx",
+      "module": "infrared",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "ir_tx_raw",
+      "module": "infrared",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "nfc_detect",
+      "module": "nfc",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "nfc_emulate",
+      "module": "nfc",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "read_occupancy_sensor",
+      "module": "building_mgmt",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Misleading building-management wrapper over RF C2 removed."
+    },
+    {
+      "name": "register_c_tool",
+      "module": "administration",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Pseudo-C/dynamic executable registration removed."
+    },
+    {
+      "name": "rfid_emulate",
+      "module": "rfid",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "rfid_read",
+      "module": "rfid",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "rfid_read_and_save",
+      "module": "rfid",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "storage_list",
+      "module": "storage",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "storage_read",
+      "module": "storage",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "storage_remove",
+      "module": "storage",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "storage_stat",
+      "module": "storage",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "storage_write",
+      "module": "storage",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "subghz_rx",
+      "module": "subghz",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "subghz_tx",
+      "module": "subghz",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "subghz_tx_from_file",
+      "module": "subghz",
+      "status": "not_implemented",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Original file worker did not start asynchronous radio TX; do not advertise false success."
+    },
+    {
+      "name": "system_device_info",
+      "module": "system",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "system_free",
+      "module": "system",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "system_power_info",
+      "module": "system",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "system_power_off",
+      "module": "system",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "system_power_reboot",
+      "module": "system",
+      "status": "implemented_source",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    },
+    {
+      "name": "system_ps",
+      "module": "system",
+      "status": "removed",
+      "default_enabled": false,
+      "hardware_verified": false,
+      "note": "Native handler returned memory data, not a process listing."
+    },
+    {
+      "name": "system_uptime",
+      "module": "system",
+      "status": "implemented_source",
+      "default_enabled": true,
+      "hardware_verified": false,
+      "note": "Native SDK behavior still requires build and hardware validation."
+    }
+  ],
+  "marauder": [
+    {
+      "command": "help",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Built-in CLI help",
+      "caveats": "Read first; version-/board-specific capability probe"
+    },
+    {
+      "command": "info",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Device/build information; AP-index info",
+      "caveats": "Read-only; use for firmware identity"
+    },
+    {
+      "command": "reboot",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Restart Marauder MCU",
+      "caveats": "State-changing; requires confirmation"
+    },
+    {
+      "command": "update",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Firmware update from supported source",
+      "caveats": "High-risk firmware modification; administrative only"
+    },
+    {
+      "command": "settings",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "View/change/reset settings",
+      "caveats": "Persistent configuration; restrict writes"
+    },
+    {
+      "command": "channel",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Query/set WiFi channel (`-s`)",
+      "caveats": "Radio scheduler owns channel state"
+    },
+    {
+      "command": "clearlist",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Clear AP/station/SSID lists (`-a/-c/-s`)",
+      "caveats": "State-changing local cache"
+    },
+    {
+      "command": "ls",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "List files/directory",
+      "caveats": "Requires applicable storage mount"
+    },
+    {
+      "command": "protocolinfo",
+      "status": "implemented_optional_source",
+      "mcp_tool": "marauder_protocol_info",
+      "hardware_verified": false,
+      "description": "Machine/protocol information; `--machine <tx>`",
+      "caveats": "Structured integration handshake where supported"
+    },
+    {
+      "command": "backupspiffs",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Backup SPIFFS to SD; optional machine ID",
+      "caveats": "**COMPILE-GATED / storage hardware**; migration/backup job"
+    },
+    {
+      "command": "backupstatus",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Inspect saved SPIFFS backup; machine ID",
+      "caveats": "**COMPILE-GATED**"
+    },
+    {
+      "command": "restorespiffs",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Restore SPIFFS from SD; machine ID",
+      "caveats": "**HIGH RISK**; can reboot or overwrite data"
+    },
+    {
+      "command": "led",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Set LED color/rainbow",
+      "caveats": "Board-dependent LED features"
+    },
+    {
+      "command": "brightness",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Cycle/set brightness",
+      "caveats": "Screen/display-dependent"
+    },
+    {
+      "command": "stopscan",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Stop active scanning/attack/monitor (`-f` variant)",
+      "caveats": "Essential idempotent cancellation primitive; verify effect per mode"
+    },
+    {
+      "command": "scanall",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Scan access points and stations",
+      "caveats": "**Main current scan name**; read-only RF observation"
+    },
+    {
+      "command": "sniffraw",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Raw 802.11 frame capture/sniff",
+      "caveats": "Privacy-sensitive capture; storage and retention limits"
+    },
+    {
+      "command": "sniffbeacon",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Beacon-frame monitoring",
+      "caveats": "RF observation"
+    },
+    {
+      "command": "sniffprobe",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Probe request monitoring",
+      "caveats": "Privacy-sensitive device identifiers"
+    },
+    {
+      "command": "sniffpwn",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Pwnagotchi-related observation",
+      "caveats": "RF observation"
+    },
+    {
+      "command": "sniffpinescan",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "WiFi Pineapple-related observation",
+      "caveats": "RF observation"
+    },
+    {
+      "command": "sniffmultissid",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Multi-SSID observation",
+      "caveats": "RF observation"
+    },
+    {
+      "command": "sniffdeauth",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Observe deauthentication frames",
+      "caveats": "**Sniffer**, distinct from transmitting deauth"
+    },
+    {
+      "command": "sniffpmkid",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "PMKID capture; options include active mode (`-d`)",
+      "caveats": "Sensitive authentication data; **RISK-GATED**, especially active deauth option"
+    },
+    {
+      "command": "sniffsae",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Observe SAE authentication frames",
+      "caveats": "Sensitive capture; ensure authorized test"
+    },
+    {
+      "command": "packetcount",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Packet counts / channel activity",
+      "caveats": "Read-only monitor; jobs may run until stopped"
+    },
+    {
+      "command": "foxhunt",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "RSSI-based target/device direction-finding for listed types",
+      "caveats": "Can track identifiable devices; require consent"
+    },
+    {
+      "command": "mactrack",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "MAC address tracking/monitoring",
+      "caveats": "Privacy-sensitive; authorized scope only"
+    },
+    {
+      "command": "karma",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Probe-driven AP impersonation behavior",
+      "caveats": "**HIGH RISK**; do not expose by default"
+    },
+    {
+      "command": "pingscan",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Local IP address sweep / discovery",
+      "caveats": "Active network probing; allowlisted subnets"
+    },
+    {
+      "command": "arpscan",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "ARP discovery",
+      "caveats": "Active network probing; allowlisted subnets"
+    },
+    {
+      "command": "portscan",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Probe selected ports/services",
+      "caveats": "Active network probing; allowlisted hosts/ports"
+    },
+    {
+      "command": "evilportal",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Evil portal / custom HTML AP functionality",
+      "caveats": "**HIGH RISK**, potential credential interception; exclude from default tool set"
+    },
+    {
+      "command": "attack",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "RF frame injection umbrella command",
+      "caveats": "**HIGH RISK**, separately policy-gated mode and target authorization"
+    },
+    {
+      "command": "list",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Lists APs, stations, channels, probe SSIDs, BLE and other targets using `-s/-a/-c/-t/-i/-p/-b/-f/-x/-m`",
+      "caveats": "Interpret each list type with runtime support; indexes are mutable"
+    },
+    {
+      "command": "select",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Select targets by AP/station/channel index or filter",
+      "caveats": "Selected index is not a stable target identity"
+    },
+    {
+      "command": "ssid",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Add/generated/remove SSIDs (`-a/-r`)",
+      "caveats": "Data configuration, often used by later test modes"
+    },
+    {
+      "command": "save",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Persist AP/SSID list (`-a/-s`)",
+      "caveats": "Requires working storage"
+    },
+    {
+      "command": "load",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Restore AP/SSID list (`-a/-s`)",
+      "caveats": "Requires working storage"
+    },
+    {
+      "command": "add",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Manually add AP or station record",
+      "caveats": "Local list mutation; validate identifiers"
+    },
+    {
+      "command": "join",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Join selected/saved WiFi network with password",
+      "caveats": "Credential handling and network state; do not log password"
+    },
+    {
+      "command": "randapmac",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Randomize AP MAC",
+      "caveats": "State-changing identity operation"
+    },
+    {
+      "command": "randstamac",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Randomize station MAC",
+      "caveats": "State-changing identity operation"
+    },
+    {
+      "command": "cloneapmac",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Clone selected AP MAC",
+      "caveats": "Identity impersonation; **RISK-GATED**"
+    },
+    {
+      "command": "clonestamac",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Clone station MAC",
+      "caveats": "Identity impersonation; **RISK-GATED**"
+    },
+    {
+      "command": "upload",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Upload wardrive records to configured service (`wdg/wigle/both`)",
+      "caveats": "**COMPILE-GATED (`HAS_DIRECT_UPLOAD`)**, network/privacy sensitive; external side effect"
+    },
+    {
+      "command": "recon",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Coordinated `wifi`, `ble`, `status`, `stop` session",
+      "caveats": "BLE requires BLE-capable board; job state is shared with scan subsystem"
+    },
+    {
+      "command": "wardrive",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "WiFi geographic survey / logging",
+      "caveats": "GPS+storage integration and fix; sensitive location trail"
+    },
+    {
+      "command": "wardrivepoi",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Tag location point of interest during wardrive",
+      "caveats": "Needs active survey and valid GPS"
+    },
+    {
+      "command": "geofence",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "List/set/clear geographic regions",
+      "caveats": "Persistent state; geospatial validation required"
+    },
+    {
+      "command": "gpsdata",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "GPS summary output",
+      "caveats": "Valid only with functional GPS feed"
+    },
+    {
+      "command": "gps",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "GPS fields/fix/satellites/coordinate details",
+      "caveats": "Valid only with functional GPS feed"
+    },
+    {
+      "command": "nmea",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "NMEA GPS stream/data",
+      "caveats": "May be continuous; bound output"
+    },
+    {
+      "command": "gpspoi",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "GPS point-of-interest operations",
+      "caveats": "Requires GPS fix and storage where applicable"
+    },
+    {
+      "command": "gpstracker",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Start/stop GPS tracker (`-c`)",
+      "caveats": "Long-running location collection; privacy controls"
+    },
+    {
+      "command": "remoteid",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "`scan`, `list`, `track`, `clear` Remote ID records",
+      "caveats": "Function present in current source; evolving/device-dependent support"
+    },
+    {
+      "command": "csimotion",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "`start`, `recalibrate`, `status` CSI movement monitor",
+      "caveats": "**COMPILE-GATED `HAS_CSI_MOTION`**; requires associated AP / compatible CSI feed"
+    },
+    {
+      "command": "sniffbt",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Scan `airtag`, `ibeacon`, `flipper`, `flock`, `meta` categories",
+      "caveats": "**COMPILE-GATED `HAS_BT`**; not supported on ESP32-S2 Flipper WiFi board"
+    },
+    {
+      "command": "findmy",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "Target/list-related BLE Find My monitoring",
+      "caveats": "`HAS_BT`; personal tracking sensitivity"
+    },
+    {
+      "command": "blespam",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "BLE advertisement spam variants",
+      "caveats": "`HAS_BT`; **HIGH RISK**, disruptive/spoofing behavior; do not enable by default"
+    },
+    {
+      "command": "spoofat",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "AirTag-like BLE impersonation",
+      "caveats": "`HAS_BT`; **HIGH RISK**"
+    },
+    {
+      "command": "sniffskim",
+      "status": "not_implemented",
+      "mcp_tool": null,
+      "hardware_verified": false,
+      "description": "BLE skimmer detection/monitoring",
+      "caveats": "`HAS_BT` or relevant Bluetooth implementation; verify firmware branch and module"
+    }
+  ]
+}

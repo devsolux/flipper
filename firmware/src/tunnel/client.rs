@@ -1,0 +1,79 @@
+//! One authenticated, outbound WSS connection. No inbound remote shell.
+use std::{sync::{Arc, mpsc, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
+use anyhow::{ensure, Result};
+use esp_idf_svc::ws::client::{EspWebSocketClient, EspWebSocketClientConfig, WebSocketEventType};
+use crate::{mcp::McpServer, security::validate_token, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES};
+
+pub fn start_tunnel(url: String, token: String, device: String, server: Arc<McpServer>,
+    connected: Arc<AtomicBool>) -> Result<()> {
+    ensure!(url.starts_with("wss://"), "TLS relay required");
+    validate_token(&token)?;
+    ensure!(device.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'), "Invalid device name");
+    thread::Builder::new().name("mcp-relay".into()).stack_size(12 * 1024).spawn(move || {
+        let mut backoff = 2u64;
+        loop {
+            let _ = run_session(&url, &token, &device, &server, &connected);
+            connected.store(false, Ordering::Release);
+            // Back off after clean closes too; never busy-loop against an unavailable relay.
+            thread::sleep(Duration::from_secs(backoff));
+            backoff = (backoff * 2).min(60);
+        }
+    })?;
+    Ok(())
+}
+fn run_session(url: &str, token: &str, device: &str, server: &Arc<McpServer>,
+    connected: &Arc<AtomicBool>) -> Result<()> {
+    let (tx, rx) = mpsc::sync_channel::<String>(1);
+    let failed = Arc::new(AtomicBool::new(false));
+    let callback_failed = failed.clone();
+    let callback_connected = connected.clone();
+    let headers = format!("Authorization: Bearer {token}\r\nX-Device-ID: {device}\r\n");
+    let config = EspWebSocketClientConfig {
+        disable_auto_reconnect: true,
+        headers: Some(&headers),
+        buffer_size: MAX_REQUEST_BYTES + 1,
+        network_timeout_ms: Duration::from_secs(10),
+        ping_interval_sec: Duration::from_secs(20),
+        pingpong_timeout_sec: Duration::from_secs(10),
+        // Never skip certificate or hostname validation.
+        crt_bundle_attach: Some(esp_idf_svc::sys::esp_crt_bundle_attach),
+        ..Default::default()
+    };
+    let mut client = EspWebSocketClient::new(url, &config, Duration::from_secs(10), move |event| {
+        match event {
+            Ok(event) => match &event.event_type {
+                WebSocketEventType::Connected => callback_connected.store(true, Ordering::Release),
+                WebSocketEventType::Text(text) => {
+                    // The SDK wrapper does not expose fragment offsets. Accept only a complete
+                    // bounded JSON request; malformed/fragmented input closes this session.
+                    if text.len() > MAX_REQUEST_BYTES || crate::mcp::jsonrpc::parse_request(text).is_err()
+                        || tx.try_send(text.to_string()).is_err() {
+                        callback_failed.store(true, Ordering::Release);
+                    }
+                }
+                WebSocketEventType::Disconnected | WebSocketEventType::Closed | WebSocketEventType::Close(_) => {
+                    callback_connected.store(false, Ordering::Release);
+                    callback_failed.store(true, Ordering::Release);
+                }
+                WebSocketEventType::Binary(_) => callback_failed.store(true, Ordering::Release),
+                _ => {}, // SDK sends ping/pong itself; send(FrameType::Ping) is unsupported.
+            },
+            Err(_) => callback_failed.store(true, Ordering::Release),
+        }
+    })?;
+    while !failed.load(Ordering::Acquire) {
+        match rx.recv_timeout(Duration::from_millis(200)) {
+            Ok(body) => {
+                let mut response = Vec::new();
+                if server.handle_request_streaming(&body, &mut response)? {
+                    ensure!(response.len() <= MAX_RESPONSE_BYTES, "response exceeds tunnel limit");
+                    client.send(esp_idf_svc::ws::FrameType::Text(false), &response)?;
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {},
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    connected.store(false, Ordering::Release);
+    Ok(())
+}

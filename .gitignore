@@ -1,0 +1,23 @@
+/target/
+**/target/
+**/.embuild/
+**/.venv/
+**/.ufbt/
+**/dist/
+**/__pycache__/
+*.pyc
+*.elf
+*.bin
+*.fap
+*.map
+*.log
+.DS_Store
+__MACOSX/
+.env
+.env.*
+!.env.example
+/config/config.txt
+/config/relay.env
+/firmware/sdkconfig
+/firmware/sdkconfig.old
+# Cargo.lock and managed-component lock files must be reviewed and committed once resolved.

@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Dependency-free source consistency checks. Does NOT compile or emulate hardware."""
+from __future__ import annotations
+
+import ast
+import collections
+import json
+from pathlib import Path
+import re
+import sys
+import tomllib
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = "1.0.0"
+
+
+def read(relative: str) -> str:
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def names() -> set[str]:
+    values = []
+    for path in (ROOT / "firmware/src/modules/builtin").glob("*.rs"):
+        values.extend(re.findall(r'name:\s*"([a-z0-9_]+)"', path.read_text()))
+    if len(values) != len(set(values)):
+        raise AssertionError("Duplicate built-in tool names")
+    return set(values)
+
+
+class ProjectChecks(unittest.TestCase):
+    def setUp(self) -> None:
+        self.manifest = json.loads(read("config/capabilities.json"))
+
+    def test_01_toml_parses_and_workspace_version_is_inherited(self) -> None:
+        for path in ROOT.rglob("*.toml"):
+            tomllib.loads(path.read_text())
+        workspace = tomllib.loads(read("Cargo.toml"))
+        self.assertEqual(workspace["workspace"]["package"]["version"], VERSION)
+        self.assertEqual(workspace["workspace"]["members"], ["firmware", "relay"])
+        for member in ("firmware", "relay"):
+            package = tomllib.loads(read(f"{member}/Cargo.toml"))["package"]
+            self.assertTrue(package["version"]["workspace"])
+        self.assertEqual(self.manifest["project_version"], VERSION)
+
+    def test_02_companion_and_uart_versions_match(self) -> None:
+        tree = ast.parse(read("flipper-app/application.fam"))
+        call = tree.body[0].value
+        keywords = {keyword.arg: keyword.value for keyword in call.keywords}
+        self.assertEqual(ast.literal_eval(keywords["fap_version"]), VERSION)
+        self.assertIn(f'#define FLIPPER_MCP_VERSION "{VERSION}"', read("flipper-app/wire_codec.h"))
+        self.assertIn(f'"PONG|{VERSION}"', read("firmware/src/uart/fap.rs"))
+        self.assertIn(f'"PING|{VERSION}"', read("firmware/src/uart/fap.rs"))
+
+    def test_03_complete_original_inventory_is_partitioned(self) -> None:
+        entries = self.manifest["flipper"]
+        self.assertEqual(len(entries), 47)
+        self.assertEqual(len({entry["name"] for entry in entries}), 47)
+        self.assertEqual(collections.Counter(e["status"] for e in entries), {
+            "implemented_source": 34, "removed": 12, "not_implemented": 1,
+        })
+        self.assertEqual({e["name"] for e in entries if e["status"] == "implemented_source"}, names())
+        self.assertEqual({e["name"] for e in entries if e["status"] == "not_implemented"}, {"subghz_tx_from_file"})
+        self.assertTrue(all(not e["hardware_verified"] for e in entries))
+
+    def test_04_default_permissions_match_source(self) -> None:
+        block = read("firmware/src/security.rs").split("pub const READ_ONLY_TOOLS")[1].split("];")[0]
+        defaults = set(re.findall(r'"([a-z0-9_]+)"', block))
+        self.assertEqual(len(defaults), 9)
+        self.assertEqual(defaults, {e["name"] for e in self.manifest["flipper"] if e["default_enabled"]})
+        self.assertTrue(defaults <= names())
+        self.assertFalse(any(e["default_enabled"] for e in self.manifest["flipper"] if e["status"] != "implemented_source"))
+
+    def test_05_marauder_coverage_is_not_overclaimed(self) -> None:
+        entries = self.manifest["marauder"]
+        self.assertEqual(len(entries), 62)
+        self.assertEqual(len({entry["command"] for entry in entries}), 62)
+        implemented = [e for e in entries if e["status"] == "implemented_optional_source"]
+        self.assertEqual([e["command"] for e in implemented], ["protocolinfo"])
+        self.assertEqual(implemented[0]["mcp_tool"], "marauder_protocol_info")
+        self.assertEqual(sum(e["status"] == "not_implemented" for e in entries), 61)
+        self.assertTrue(all(not e["hardware_verified"] for e in entries))
+        source = read("firmware/src/marauder.rs")
+        self.assertIn('protocolinfo --machine {transaction}', source)
+        self.assertNotIn("attack --", source)
+
+    def test_06_wire_limits_and_sandbox_match(self) -> None:
+        root = "/ext/apps_data/flipper_mcp/files"
+        self.assertIn(f'FILE_ROOT: &str = "{root}"', read("firmware/src/security.rs"))
+        self.assertIn(f'#define WIRE_FILE_ROOT "{root}"', read("flipper-app/wire_codec.h"))
+        self.assertIn("MAX_LINE_BYTES: usize = 2047", read("firmware/src/uart/framing.rs"))
+        self.assertIn("#define WIRE_MAX_LINE 2047", read("flipper-app/wire_codec.h"))
+
+    def test_07_configuration_is_complete_and_contains_no_usable_token(self) -> None:
+        fields = dict(line.split("=", 1) for line in read("config/config.example.txt").splitlines() if line and not line.startswith("#"))
+        self.assertEqual(set(fields), {"wifi_ssid", "wifi_password", "device_name", "relay_url", "wifi_auth", "api_token", "allowed_tools"})
+        self.assertIsNone(re.fullmatch(r"[0-9a-fA-F]{64}", fields["api_token"]))
+        self.assertEqual(fields["allowed_tools"], "")
+        self.assertEqual(fields["relay_url"], "")
+        self.assertFalse((ROOT / "config/config.txt").exists())
+        self.assertFalse((ROOT / "config/relay.env").exists())
+
+    def test_08_legacy_executable_surfaces_are_absent(self) -> None:
+        for path in ["c2-agent", "flipper-c2-client", "shared", "infra", ".github/workflows/release.yml",
+                     "firmware/src/modules/c_tool.rs", "firmware/src/modules/discovery.rs",
+                     "firmware/src/modules/config.rs", "firmware/src/modules/builtin/c2.rs",
+                     "firmware/src/modules/builtin/building_mgmt.rs", "firmware/src/mcp/transport/sse.rs",
+                     "scripts/release.sh", "scripts/setup-toolchain.sh"]:
+            self.assertFalse((ROOT / path).exists(), path)
+        for path in (ROOT / "firmware/src").rglob("*.rs"):
+            source = path.read_text()
+            self.assertNotIn("Delos", source, str(path))
+            self.assertNotIn('name: "execute_command"', source, str(path))
+        self.assertNotIn("tx_from_file", read("flipper-app/flipper_mcp.c"))
+
+    def test_09_no_automatic_publishing_or_write_permissions(self) -> None:
+        source = read(".github/workflows/ci.yml")
+        self.assertIn("contents: read", source)
+        for prohibited in ("contents: write", "aws s3", "gsutil", "upload-cloud-storage", "publish-relay", "espflash flash"):
+            self.assertNotIn(prohibited, source)
+        for script in ("scripts/build.sh", "scripts/build-relay.sh"):
+            self.assertNotIn("espflash flash", read(script))
+        self.assertNotIn("Cargo.lock", "\n".join(line for line in read(".gitignore").splitlines() if not line.startswith("#")))
+
+    def test_10_python_helpers_parse(self) -> None:
+        for path in (ROOT / "scripts").glob("*.py"):
+            ast.parse(path.read_text(), filename=str(path))
+
+    def test_11_document_links_and_coverage_rows_resolve(self) -> None:
+        for path in ROOT.rglob("*.md"):
+            for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", path.read_text()):
+                if "://" in target or target.startswith(("#", "mailto:")):
+                    continue
+                target = target.split("#", 1)[0]
+                self.assertTrue((path.parent / target).exists(), f"{path.relative_to(ROOT)}: {target}")
+        table = read("docs/TOOL_COVERAGE.md")
+        for entry in self.manifest["flipper"]:
+            self.assertEqual(table.count(f"| `{entry['name']}` |"), 1)
+        for entry in self.manifest["marauder"]:
+            self.assertEqual(table.count(f"| `{entry['command']}` |"), 1)
+
+    def test_12_count_summary_matches_entries(self) -> None:
+        f, m, c = self.manifest["flipper"], self.manifest["marauder"], self.manifest["counts"]
+        self.assertEqual(c, {
+            "flipper_inventory": len(f),
+            "flipper_implemented_source": sum(e["status"] == "implemented_source" for e in f),
+            "flipper_default_enabled": sum(e["default_enabled"] for e in f),
+            "flipper_opt_in": sum(e["status"] == "implemented_source" and not e["default_enabled"] for e in f),
+            "flipper_removed": sum(e["status"] == "removed" for e in f),
+            "flipper_not_implemented": sum(e["status"] == "not_implemented" for e in f),
+            "marauder_inventory": len(m),
+            "marauder_implemented_optional_source": sum(e["status"] == "implemented_optional_source" for e in m),
+            "marauder_not_implemented": sum(e["status"] == "not_implemented" for e in m),
+        })
+
+
+if __name__ == "__main__":
+    if sys.version_info < (3, 11):
+        raise SystemExit("Python 3.11+ is required")
+    unittest.main(verbosity=2)

@@ -1,0 +1,17 @@
+[workspace]
+members = ["firmware", "relay"]
+default-members = ["firmware", "relay"]
+resolver = "2"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.77"
+license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+
+[profile.dev]
+debug = true

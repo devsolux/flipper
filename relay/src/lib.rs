@@ -1,0 +1,274 @@
+//! Stateless, single-device MCP relay. It never interprets or executes tools.
+use std::{sync::{Arc, Mutex}, time::Duration};
+use axum::{body::Bytes, extract::{State, WebSocketUpgrade, DefaultBodyLimit, Request},
+    extract::ws::{Message, WebSocket}, http::{HeaderMap, StatusCode},
+    middleware::{self, Next}, response::{IntoResponse, Response}, routing::{get, post}, Json, Router};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use tokio::sync::{mpsc, oneshot, watch};
+use uuid::Uuid;
+use flipper_mcp::{mcp::jsonrpc::parse_request, security::{authorized, validate_token},
+    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION};
+
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
+
+pub struct Config {
+    pub client_token: String,
+    pub device_token: String,
+    pub device_id: String,
+}
+impl Config {
+    pub fn validate(&self) -> anyhow::Result<()> {
+        validate_token(&self.client_token)?;
+        validate_token(&self.device_token)?;
+        anyhow::ensure!(self.client_token != self.device_token, "Client and device tokens must differ");
+        anyhow::ensure!(!self.device_id.is_empty() && self.device_id.len() <= 63 &&
+            self.device_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
+            "Invalid device ID");
+        Ok(())
+    }
+}
+struct Device {
+    generation: Uuid,
+    outgoing: mpsc::Sender<Message>,
+    close: watch::Sender<bool>,
+}
+struct Pending {
+    generation: Uuid,
+    internal_id: String,
+    original_id: Value,
+    reply: oneshot::Sender<Value>,
+}
+#[derive(Default)]
+struct Inner { device: Option<Device>, pending: Option<Pending> }
+pub struct AppState { config: Config, inner: Mutex<Inner> }
+impl AppState {
+    pub fn new(config: Config) -> anyhow::Result<Arc<Self>> {
+        config.validate()?;
+        Ok(Arc::new(Self { config, inner: Mutex::new(Inner::default()) }))
+    }
+    fn disconnect(&self, generation: Uuid) {
+        let mut inner = self.inner.lock().unwrap();
+        if inner.device.as_ref().is_some_and(|d| d.generation == generation) {
+            if let Some(device) = inner.device.take() { let _ = device.close.send(true); }
+        }
+        if inner.pending.as_ref().is_some_and(|p| p.generation == generation) {
+            inner.pending.take(); // Wake the HTTP waiter with channel-closed.
+        }
+    }
+    fn complete(&self, generation: Uuid, body: &str) -> anyhow::Result<()> {
+        anyhow::ensure!(body.len() <= MAX_RESPONSE_BYTES, "Oversized response");
+        let mut response: Value = serde_json::from_str(body)?;
+        anyhow::ensure!(response.is_object() && response["jsonrpc"] == "2.0" &&
+            response.get("method").is_none() &&
+            (response.get("result").is_some() ^ response.get("error").is_some()), "Invalid response");
+        if let Some(error) = response.get("error") {
+            anyhow::ensure!(error["code"].as_i64().is_some() && error["message"].as_str().is_some(), "Invalid error");
+        }
+        let mut inner = self.inner.lock().unwrap();
+        let matches = inner.pending.as_ref().is_some_and(|pending|
+            pending.generation == generation && response["id"].as_str() == Some(pending.internal_id.as_str()));
+        if matches {
+            let pending = inner.pending.take().unwrap();
+            response["id"] = pending.original_id; // Preserve string IDs vs integer IDs exactly.
+            let _ = pending.reply.send(response);
+        }
+        Ok(()) // An obsolete response can never satisfy a newer request.
+    }
+}
+/// Cancellation/timeout cleanup. No pending entries or ambiguous device session survive.
+struct PendingGuard { state: Arc<AppState>, generation: Uuid, id: String }
+impl Drop for PendingGuard {
+    fn drop(&mut self) {
+        let mut inner = self.state.inner.lock().unwrap();
+        if inner.pending.as_ref().is_some_and(|p| p.generation == self.generation && p.internal_id == self.id) {
+            inner.pending.take();
+            if inner.device.as_ref().is_some_and(|d| d.generation == self.generation) {
+                if let Some(device) = inner.device.take() { let _ = device.close.send(true); }
+            }
+        }
+    }
+}
+pub fn router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/mcp", post(proxy).get(|| async { (StatusCode::METHOD_NOT_ALLOWED, [("allow", "POST")]) }))
+        .route("/health", get(health))
+        .route("/tunnel", get(tunnel))
+        .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
+        .layer(middleware::from_fn_with_state(state.clone(), authenticate))
+        .with_state(state)
+}
+async fn authenticate(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
+    if request.headers().contains_key("origin") { return StatusCode::FORBIDDEN.into_response(); }
+    // Reject duplicate credentials rather than choose an arbitrary header.
+    let headers = request.headers();
+    let token = if request.uri().path() == "/tunnel" { &state.config.device_token } else { &state.config.client_token };
+    if headers.get_all("authorization").iter().count() != 1 ||
+        !authorized(headers.get("authorization").and_then(|v| v.to_str().ok()), token) {
+        return (StatusCode::UNAUTHORIZED, [("www-authenticate", "Bearer realm=\"flipper-mcp\"")]).into_response();
+    }
+    next.run(request).await
+}
+async fn health(State(state): State<Arc<AppState>>) -> Json<Value> {
+    Json(json!({"service":"flipper-mcp-relay", "version":env!("CARGO_PKG_VERSION"),
+        "deviceConnected":state.inner.lock().unwrap().device.is_some()}))
+}
+fn failure(status: StatusCode, id: Value, code: i32, message: &str) -> Response {
+    (status, Json(json!({"jsonrpc":"2.0", "id":id, "error":{"code":code,"message":message}}))).into_response()
+}
+async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: Bytes) -> Response {
+    if !headers.get("content-type").and_then(|v| v.to_str().ok())
+        .is_some_and(|s| s.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json")) {
+        return StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response();
+    }
+    let body = match std::str::from_utf8(&bytes) {
+        Ok(body) => body,
+        Err(_) => return failure(StatusCode::BAD_REQUEST, Value::Null, -32700, "Invalid UTF-8"),
+    };
+    let mut request = match parse_request(body) {
+        Ok(request) => request,
+        Err(error) => return failure(StatusCode::BAD_REQUEST, Value::Null, error.code, error.message),
+    };
+    if request.method != "initialize" && headers.get("mcp-protocol-version").and_then(|v| v.to_str().ok()) != Some(PROTOCOL_VERSION) {
+        return failure(StatusCode::BAD_REQUEST, request.id.unwrap_or(Value::Null), -32600, "Unsupported or missing MCP-Protocol-Version");
+    }
+    let Some(original_id) = request.id.clone() else {
+        // Stateless initialized/cancelled notifications need no forwarding and never execute tools.
+        return StatusCode::ACCEPTED.into_response();
+    };
+    let internal_id = Uuid::new_v4().to_string();
+    request.id = Some(Value::String(internal_id.clone()));
+    let encoded = match serde_json::to_string(&request) {
+        Ok(encoded) if encoded.len() <= MAX_REQUEST_BYTES => encoded,
+        _ => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+    };
+    let (reply, receive) = oneshot::channel();
+    let generation;
+    {
+        let mut inner = state.inner.lock().unwrap();
+        if inner.pending.is_some() {
+            return failure(StatusCode::CONFLICT, original_id, -32001, "Device busy; operation was not queued");
+        }
+        let Some(device) = &inner.device else {
+            return failure(StatusCode::SERVICE_UNAVAILABLE, original_id, -32000, "Device offline");
+        };
+        generation = device.generation;
+        let outgoing = device.outgoing.clone();
+        // Register BEFORE send. A fast device response must always find its waiter.
+        inner.pending = Some(Pending { generation, internal_id: internal_id.clone(), original_id: original_id.clone(), reply });
+        if outgoing.try_send(Message::Text(encoded)).is_err() {
+            inner.pending.take();
+            if let Some(device) = inner.device.take() { let _ = device.close.send(true); }
+            return failure(StatusCode::SERVICE_UNAVAILABLE, original_id, -32000, "Device unavailable; outcome unknown");
+        }
+    }
+    let _guard = PendingGuard { state: state.clone(), generation, id: internal_id };
+    match tokio::time::timeout(REQUEST_TIMEOUT, receive).await {
+        Ok(Ok(response)) => Json(response).into_response(),
+        Ok(Err(_)) => failure(StatusCode::BAD_GATEWAY, original_id, -32002, "Device disconnected; operation outcome unknown; no retry performed"),
+        Err(_) => failure(StatusCode::GATEWAY_TIMEOUT, original_id, -32002, "Device timed out; operation outcome unknown; no retry performed"),
+    }
+}
+async fn tunnel(State(state): State<Arc<AppState>>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
+    if headers.get_all("x-device-id").iter().count() != 1 ||
+        headers.get("x-device-id").and_then(|v| v.to_str().ok()) != Some(state.config.device_id.as_str()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    ws.max_message_size(MAX_RESPONSE_BYTES).max_frame_size(MAX_RESPONSE_BYTES)
+        .write_buffer_size(0).max_write_buffer_size(MAX_RESPONSE_BYTES * 2)
+        .on_upgrade(move |socket| device_session(state, socket))
+}
+async fn device_session(state: Arc<AppState>, socket: WebSocket) {
+    let generation = Uuid::new_v4();
+    let (outgoing, mut outgoing_rx) = mpsc::channel(1);
+    let (close, mut closed) = watch::channel(false);
+    {
+        let mut inner = state.inner.lock().unwrap();
+        if inner.device.is_some() { return; } // One device, no silent takeover.
+        inner.device = Some(Device { generation, outgoing, close });
+    }
+    let (mut sink, mut stream) = socket.split();
+    loop {
+        tokio::select! {
+            _ = closed.changed() => break,
+            message = outgoing_rx.recv() => {
+                let Some(message) = message else { break; };
+                if !matches!(tokio::time::timeout(Duration::from_secs(10), sink.send(message)).await, Ok(Ok(()))) { break; }
+            }
+            message = stream.next() => {
+                match message {
+                    Some(Ok(Message::Text(body))) => if state.complete(generation, &body).is_err() { break; },
+                    Some(Ok(Message::Ping(body))) => {
+                        if !matches!(tokio::time::timeout(Duration::from_secs(5), sink.send(Message::Pong(body))).await, Ok(Ok(()))) { break; }
+                    }
+                    Some(Ok(Message::Pong(_))) => {},
+                    _ => break,
+                }
+            }
+        }
+    }
+    state.disconnect(generation);
+    // Dropping the socket closes the channel. Never wait indefinitely for peer shutdown.
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{body::{Body, to_bytes}, http::Request};
+    use tower::ServiceExt;
+    fn state() -> Arc<AppState> {
+        AppState::new(Config { client_token:"a".repeat(64), device_token:"b".repeat(64), device_id:"flipper-mcp".into() }).unwrap()
+    }
+    #[tokio::test]
+    async fn health_requires_token_and_rejects_origins() {
+        let app = router(state());
+        let response = app.clone().oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let response = app.oneshot(Request::builder().uri("/health").header("authorization", format!("Bearer {}", "a".repeat(64)))
+            .header("origin", "https://untrusted.invalid").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+    #[tokio::test]
+    async fn notifications_never_require_or_execute_on_device() {
+        let response = router(state()).oneshot(Request::builder().method("POST").uri("/mcp")
+            .header("authorization", format!("Bearer {}", "a".repeat(64)))
+            .header("content-type", "application/json").header("mcp-protocol-version", PROTOCOL_VERSION)
+            .body(Body::from(r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"system_poweroff"}}"#)).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::ACCEPTED);
+        assert!(to_bytes(response.into_body(), 128).await.unwrap().is_empty());
+    }
+    #[tokio::test]
+    async fn restores_id_types_and_cleans_cancelled_requests() {
+        for original_id in [json!(7), json!("7")] {
+            let state = state();
+            let generation = Uuid::new_v4();
+            let (reply, rx) = oneshot::channel();
+            state.inner.lock().unwrap().pending = Some(Pending { generation, internal_id:"unique".into(), original_id:original_id.clone(), reply });
+            state.complete(generation, r#"{"jsonrpc":"2.0","id":"stale","result":{}}"#).unwrap();
+            assert!(state.inner.lock().unwrap().pending.is_some());
+            state.complete(generation, r#"{"jsonrpc":"2.0","id":"unique","result":{}}"#).unwrap();
+            assert_eq!(rx.await.unwrap()["id"], original_id);
+        }
+        let state = state();
+        let generation = Uuid::new_v4();
+        let (outgoing, _rx) = mpsc::channel(1);
+        let (close, closed) = watch::channel(false);
+        let (reply, _response) = oneshot::channel();
+        { let mut inner = state.inner.lock().unwrap();
+          inner.device = Some(Device { generation, outgoing, close });
+          inner.pending = Some(Pending { generation, internal_id:"cancel".into(), original_id:json!(1), reply }); }
+        drop(PendingGuard { state:state.clone(), generation, id:"cancel".into() });
+        assert!(state.inner.lock().unwrap().pending.is_none());
+        assert!(state.inner.lock().unwrap().device.is_none());
+        assert!(*closed.borrow());
+    }
+    #[test]
+    fn old_disconnect_does_not_remove_new_connection() {
+        let state = state();
+        let (outgoing, _) = mpsc::channel(1);
+        let (close, _) = watch::channel(false);
+        state.inner.lock().unwrap().device = Some(Device { generation:Uuid::new_v4(), outgoing, close });
+        state.disconnect(Uuid::new_v4());
+        assert!(state.inner.lock().unwrap().device.is_some());
+    }
+}

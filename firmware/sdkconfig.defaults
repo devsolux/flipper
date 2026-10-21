@@ -1,0 +1,46 @@
+# Rust requires larger main task stack than C (default is 3KB)
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=20000
+
+# Default pthread stack size for std threads
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=4096
+
+# System event loop stack
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
+
+# HTTP server — larger limits for MCP JSON-RPC payloads
+CONFIG_HTTPD_MAX_URI_LEN=1024
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
+
+# FreeRTOS tick frequency — 1ms granularity for UART timeouts
+CONFIG_FREERTOS_HZ=1000
+
+# mDNS — local network discovery (flipper-mcp.local)
+CONFIG_MDNS_ENABLED=y
+
+# WebSocket client — tunnel connection to relay server
+CONFIG_ESP_WEBSOCKET_CLIENT=y
+
+# WiFi — increase buffers and disable power save for reliable connections
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=32
+CONFIG_ESP_WIFI_AMPDU_TX_ENABLED=y
+CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=y
+CONFIG_ESP_WIFI_NVS_ENABLED=y
+# Disable WiFi power save — can cause connection timeouts on ESP32-S2
+CONFIG_ESP_WIFI_STA_DISCONNECTED_PM_ENABLE=n
+
+# Log at INFO; do not enable verbose credential-bearing driver traces
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_LOG_DEFAULT_LEVEL=3
+CONFIG_LOG_MAXIMUM_LEVEL=3
+CONFIG_LOG_MAXIMUM_LEVEL_INFO=y
+
+# Route ESP-IDF logs to USB CDC so /dev/ttyACM0 stays alive after boot.
+# Without this, logs go to UART0 (GPIO43/44) and the USB port disappears
+# once the application starts — making it impossible to see firmware output.
+# CONFIG_ESP_CONSOLE_UART_DEFAULT is not set
+CONFIG_ESP_CONSOLE_USB_CDC=y
+
+# Validate WSS peers with the ESP-IDF CA bundle. SNTP initializes wall-clock time.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y

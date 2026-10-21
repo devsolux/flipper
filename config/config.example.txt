@@ -1,0 +1,10 @@
+# Copy to /ext/apps_data/flipper_mcp/config.txt on the Flipper SD card.
+# Replace placeholders locally. All seven keys are mandatory; blank values are intentional.
+# Values are literal: no quotes, no shell expansion, no backslash escaping.
+wifi_ssid=REPLACE_WITH_YOUR_SSID
+wifi_password=REPLACE_WITH_YOUR_WIFI_PASSWORD
+device_name=flipper-mcp
+relay_url=
+wifi_auth=wpa2
+api_token=REPLACE_WITH_64_HEX_CHARACTERS_FROM_SCRIPTS_NEW_TOKEN_PY
+allowed_tools=
