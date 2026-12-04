@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Authenticated, read-only MCP smoke check. Never invokes a device tool."""
+
 import argparse
 import json
 import os
@@ -7,18 +8,41 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import HTTPMessage
+from typing import IO, Any
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> None:
         return None  # Never forward an Authorization token to another endpoint.
 
-def main():
+
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="Exact /mcp URL; use HTTPS for a remote relay")
-    parser.add_argument("--allow-local-http", action="store_true", help="Explicitly accept plaintext only on an isolated, trusted LAN")
+    parser.add_argument(
+        "--allow-local-http",
+        action="store_true",
+        help="Explicitly accept plaintext only on an isolated, trusted LAN",
+    )
     args = parser.parse_args()
     url = urllib.parse.urlsplit(args.url)
-    if not url.hostname or url.path != "/mcp" or url.query or url.fragment or url.username or url.password:
+    if (
+        not url.hostname
+        or url.path != "/mcp"
+        or url.query
+        or url.fragment
+        or url.username
+        or url.password
+    ):
         parser.error("Provide a credential-free URL ending exactly in /mcp")
     if url.scheme != "https" and not (url.scheme == "http" and args.allow_local_http):
         parser.error("HTTPS is required unless --allow-local-http is explicitly set")
@@ -26,11 +50,22 @@ def main():
     if len(token) != 64 or any(c not in "0123456789abcdefABCDEF" for c in token):
         parser.error("Set FLIPPER_MCP_TOKEN to the provisioned 64-character hexadecimal token")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    def request(method, params, identifier):
-        payload = json.dumps({"jsonrpc":"2.0", "id":identifier, "method":method, "params":params}).encode()
-        req = urllib.request.Request(args.url, data=payload, method="POST", headers={
-            "Authorization": "Bearer " + token, "Content-Type":"application/json",
-            "Accept":"application/json, text/event-stream", "MCP-Protocol-Version":"2025-11-25"})
+
+    def request(method: str, params: dict[str, Any], identifier: int) -> Any:
+        payload = json.dumps(
+            {"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}
+        ).encode()
+        req = urllib.request.Request(
+            args.url,
+            data=payload,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2025-11-25",
+            },
+        )
         with opener.open(req, timeout=50) as response:
             body = response.read(65537)
         if len(body) > 65536:
@@ -39,13 +74,27 @@ def main():
         if result.get("jsonrpc") != "2.0" or result.get("id") != identifier or "error" in result:
             raise ValueError("Unexpected or failed MCP response")
         return result["result"]
-    initialized = request("initialize", {"protocolVersion":"2025-11-25", "capabilities":{},
-        "clientInfo":{"name":"flipper-mcp-smoke-test", "version":"1.0.0"}}, 1)
+
+    initialized = request(
+        "initialize",
+        {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.0"},
+        },
+        1,
+    )
     if initialized.get("protocolVersion") != "2025-11-25":
         raise ValueError("Unsupported server protocol version")
     tools = request("tools/list", {}, 2)
-    print(json.dumps({"serverInfo":initialized["serverInfo"], "tools":[t["name"] for t in tools["tools"]]}, indent=2))
+    print(
+        json.dumps(
+            {"serverInfo": initialized["serverInfo"], "tools": [t["name"] for t in tools["tools"]]},
+            indent=2,
+        )
+    )
     print("Read-only protocol check passed. No tools were executed.")
+
 
 if __name__ == "__main__":
     try:

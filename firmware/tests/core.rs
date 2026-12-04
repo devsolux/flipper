@@ -2,21 +2,21 @@ use anyhow::Result;
 use flipper_mcp::{
     config::Settings,
     log_buffer::LogBuffer,
-    marauder::{parse_protocol_info, LineIo, MarauderAdapter, MarauderDevice},
-    mcp::{jsonrpc::parse_request, McpServer},
+    marauder::{LineIo, MarauderAdapter, MarauderDevice, parse_protocol_info},
+    mcp::{McpServer, jsonrpc::parse_request},
     modules::{builtin, registry::ModuleRegistry},
     security::{self, ToolPolicy},
     uart::{
-        framing::{self, LineDecoder, MAX_LINE_BYTES},
         FlipperProtocol,
+        framing::{self, LineDecoder, MAX_LINE_BYTES},
     },
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
     sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
     },
 };
 
@@ -42,9 +42,11 @@ fn fixture(policy: ToolPolicy) -> (McpServer, Arc<AtomicUsize>) {
 }
 fn response(server: &McpServer, request: Value) -> Value {
     let mut output = Vec::new();
-    assert!(server
-        .handle_request_streaming(&request.to_string(), &mut output)
-        .unwrap());
+    assert!(
+        server
+            .handle_request_streaming(&request.to_string(), &mut output)
+            .unwrap()
+    );
     serde_json::from_slice(&output).unwrap()
 }
 #[test]
@@ -115,12 +117,14 @@ fn notifications_have_no_effects_or_response() {
     let (server, count) = fixture(ToolPolicy::from_csv("system_power_off").unwrap());
     server.set_enabled(true);
     let mut output = Vec::new();
-    assert!(!server
-        .handle_request_streaming(
-            r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"system_power_off"}}"#,
-            &mut output
-        )
-        .unwrap());
+    assert!(
+        !server
+            .handle_request_streaming(
+                r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"system_power_off"}}"#,
+                &mut output
+            )
+            .unwrap()
+    );
     assert!(output.is_empty());
     assert_eq!(count.load(Ordering::SeqCst), 0);
 }
@@ -204,14 +208,18 @@ fn settings_update_is_atomic_and_keeps_significant_spaces() {
     assert_eq!(settings.wifi_ssid, " network ");
     assert_eq!(settings.wifi_password, " password ");
     assert!(settings.ready());
-    assert!(settings
-        .merge_from_pipe_pairs("ssid=replaced|device=INVALID")
-        .is_err());
+    assert!(
+        settings
+            .merge_from_pipe_pairs("ssid=replaced|device=INVALID")
+            .is_err()
+    );
     assert_eq!(settings.wifi_ssid, " network ");
     assert!(settings.merge_from_pipe_pairs("ssid=a|ssid=b").is_err());
-    assert!(settings
-        .merge_from_pipe_pairs("allowed_tools=execute_command")
-        .is_err());
+    assert!(
+        settings
+            .merge_from_pipe_pairs("allowed_tools=execute_command")
+            .is_err()
+    );
 }
 #[test]
 fn allowlist_is_exact_and_has_no_wildcards_or_empty_members() {
@@ -302,9 +310,11 @@ fn marauder_only_sends_a_correlated_protocol_probe() {
     assert_eq!(adapter.protocol_info().unwrap()["firmware"], "test");
     assert_eq!(sent.lock().unwrap()[0], b"protocolinfo --machine fmcp-1\n");
     assert!(parse_protocol_info(line, "different").unwrap().is_none());
-    assert!(parse_protocol_info("@MARAUDER:{}", "fmcp-1")
-        .unwrap()
-        .is_none());
+    assert!(
+        parse_protocol_info("@MARAUDER:{}", "fmcp-1")
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]

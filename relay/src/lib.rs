@@ -1,5 +1,6 @@
 //! Stateless, single-device MCP relay. It never interprets or executes tools.
 use axum::{
+    Json, Router,
     body::Bytes,
     extract::ws::{Message, WebSocket},
     extract::{DefaultBodyLimit, Request, State, WebSocketUpgrade},
@@ -7,15 +8,14 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
 use flipper_mcp::{
+    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION,
     mcp::jsonrpc::parse_request,
     security::{authorized, validate_token},
-    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION,
 };
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -84,10 +84,9 @@ impl AppState {
             .device
             .as_ref()
             .is_some_and(|d| d.generation == generation)
+            && let Some(device) = inner.device.take()
         {
-            if let Some(device) = inner.device.take() {
-                let _ = device.close.send(true);
-            }
+            let _ = device.close.send(true);
         }
         if inner
             .pending
@@ -145,10 +144,9 @@ impl Drop for PendingGuard {
                 .device
                 .as_ref()
                 .is_some_and(|d| d.generation == self.generation)
+                && let Some(device) = inner.device.take()
             {
-                if let Some(device) = inner.device.take() {
-                    let _ = device.close.send(true);
-                }
+                let _ = device.close.send(true);
             }
         }
     }
@@ -229,7 +227,7 @@ async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: By
                 Value::Null,
                 -32700,
                 "Invalid UTF-8",
-            )
+            );
         }
     };
     let mut request = match parse_request(body) {
@@ -240,7 +238,7 @@ async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: By
                 Value::Null,
                 error.code,
                 error.message,
-            )
+            );
         }
     };
     if request.method != "initialize"
@@ -266,7 +264,7 @@ async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: By
         Ok(encoded) if encoded.len() <= MAX_REQUEST_BYTES => encoded,
         _ => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
     };
-    let (reply, receive) = oneshot::channel();
+    let (reply, mut receive) = oneshot::channel();
     let generation;
     {
         let mut inner = state.inner.lock().unwrap();
@@ -295,7 +293,7 @@ async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: By
             original_id: original_id.clone(),
             reply,
         });
-        if outgoing.try_send(Message::Text(encoded)).is_err() {
+        if outgoing.try_send(Message::Text(encoded.into())).is_err() {
             inner.pending.take();
             if let Some(device) = inner.device.take() {
                 let _ = device.close.send(true);
@@ -313,7 +311,10 @@ async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: By
         generation,
         id: internal_id,
     };
-    match tokio::time::timeout(REQUEST_TIMEOUT, receive).await {
+    // Borrow the receiver so it outlives `_guard`: on timeout or disconnect the guard must
+    // quarantine the tunnel before the reply channel closes (edition-2024 drop order).
+    let outcome = tokio::time::timeout(REQUEST_TIMEOUT, &mut receive).await;
+    match outcome {
         Ok(Ok(response)) => Json(response).into_response(),
         Ok(Err(_)) => failure(
             StatusCode::BAD_GATEWAY,
@@ -389,7 +390,7 @@ async fn device_session(state: Arc<AppState>, socket: WebSocket) {
 mod tests {
     use super::*;
     use axum::{
-        body::{to_bytes, Body},
+        body::{Body, to_bytes},
         http::Request,
     };
     use tower::ServiceExt;
@@ -435,10 +436,12 @@ mod tests {
             .header("content-type", "application/json").header("mcp-protocol-version", PROTOCOL_VERSION)
             .body(Body::from(r#"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"system_poweroff"}}"#)).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::ACCEPTED);
-        assert!(to_bytes(response.into_body(), 128)
-            .await
-            .unwrap()
-            .is_empty());
+        assert!(
+            to_bytes(response.into_body(), 128)
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
     #[tokio::test]
     async fn restores_id_types_and_cleans_cancelled_requests() {

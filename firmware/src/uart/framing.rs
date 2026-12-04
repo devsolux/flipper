@@ -1,4 +1,4 @@
-use anyhow::{ensure, Result};
+use anyhow::{Result, ensure};
 pub const MAX_LINE_BYTES: usize = 2047;
 
 /// Keeps partial lines across read timeouts; overflows discard through the next LF.

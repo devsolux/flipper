@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::mcp::types::{ToolDefinition, ToolResult};
 use crate::modules::traits::FlipperModule;
@@ -54,16 +54,13 @@ impl FlipperModule for SubGhzModule {
                 let key = args.get("key").and_then(|v| v.as_str());
                 let frequency = args.get("frequency").and_then(|v| v.as_i64());
                 match (protocol_name, key, frequency) {
-                    (Some(p), Some(k), Some(f)) => format!(
-                        "subghz tx {} {} {}",
-                        p,
-                        k.strip_prefix("0x").unwrap_or(k),
-                        f
-                    ),
+                    (Some(p), Some(k), Some(f)) => {
+                        format!("subghz tx {} {} {}", p, k.trim_prefix("0x"), f)
+                    }
                     _ => {
                         return ToolResult::error(
                             "Missing required parameters: protocol, key, frequency",
-                        )
+                        );
                     }
                 }
             }

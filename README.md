@@ -54,10 +54,10 @@ The board's HTTP endpoint is `http://DEVICE_IP:8080/mcp`. It is **plaintext**, e
 ## Build and verify
 
 ```bash
-# Python 3.11+ and a C compiler with ASan/UBSan support:
+# Python 3.12+ and a C compiler with ASan/UBSan support:
 ./scripts/test.sh --static
 
-# On a configured host Rust toolchain; no hardware access:
+# On Rust stable 1.100.1+ (edition 2024); no hardware access:
 ./scripts/test.sh
 ./scripts/build-relay.sh
 
@@ -67,9 +67,9 @@ The board's HTTP endpoint is `http://DEVICE_IP:8080/mcp`. It is **plaintext**, e
 ./scripts/build.sh --marauder
 ```
 
-CI runs locally, not on GitHub Actions: `make ci` (rustfmt check, full tests, relay build) and `make security` (gitleaks, trivy, workflow linters). `make hooks-install` wires them into `pre-commit`/`pre-push` git hooks; see [the build guide](docs/BUILD.md#local-ci-and-security-gates).
+CI runs locally, not on GitHub Actions: `make ci` (rustfmt check, full tests, relay build) and `make security` (gitleaks, trivy, workflow linters). `make hooks-install` wires them into `pre-commit`/`pre-push` git hooks. Tagged releases build and sign the relay (Apple notarization or cosign) as a draft release; see [the build guide](docs/BUILD.md#local-ci-and-security-gates).
 
-No script installs toolchains, downloads prebuilt firmware, flashes automatically, publishes artifacts, or deploys infrastructure. The explicit flash helper requires both an existing ELF and a serial-port argument. First dependency resolution must generate and review `Cargo.lock` and the ESP managed-component lock file; neither was available in the uploaded project.
+No script installs toolchains, downloads prebuilt firmware, flashes automatically, publishes artifacts, or deploys infrastructure. The explicit flash helper requires both an existing ELF and a serial-port argument. `Cargo.lock` and `uv.lock` come from `cargo generate-lockfile` / `uv lock` and are reviewed before committing. The ESP managed-component lock file only appears after the first ESP build and must be reviewed then.
 
 ## Project map
 

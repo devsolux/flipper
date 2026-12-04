@@ -2,6 +2,8 @@
 **/target/
 **/.embuild/
 **/.venv/
+.ruff_cache/
+.mypy_cache/
 **/.ufbt/
 **/dist/
 **/__pycache__/

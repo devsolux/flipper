@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::mcp::types::{ToolDefinition, ToolResult};
 use crate::modules::traits::FlipperModule;
@@ -94,7 +94,7 @@ impl FlipperModule for StorageModule {
                         return match protocol.write_file(p, d) {
                             Ok(()) => ToolResult::success(format!("Wrote {} text bytes", d.len())),
                             Err(error) => ToolResult::error(format!("Write failed: {error}")),
-                        }
+                        };
                     }
                     _ => return ToolResult::error("Missing required parameters: path, data"),
                 }

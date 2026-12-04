@@ -6,10 +6,13 @@ rust-version.workspace = true
 license.workspace = true
 description = "Authenticated single-device relay for Flipper MCP"
 
+[lints]
+workspace = true
+
 [dependencies]
 flipper-mcp = { path = "../firmware" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
-axum = { version = "0.7", features = ["ws"] }
+axum = { version = "0.8", features = ["ws"] }
 futures-util = "0.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

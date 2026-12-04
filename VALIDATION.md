@@ -47,6 +47,33 @@ GitHub Actions CI was removed and replaced by local gates (`make ci`, `make secu
 
 The first compile found that `firmware/src/modules/builtin/subghz.rs` did not parse: the removed `subghz_tx_from_file` definition had left three lines behind. Those lines were deleted, and `cargo fmt --all` was applied to the whole workspace for the first time. That run also resolved dependencies and generated `Cargo.lock`, which still needs review before it is committed. ESP Xtensa builds, FAP SDK builds and all hardware gates were **not** run.
 
+## Dependency and runtime upgrade — 2026-12-04
+
+The build artifacts and lockfiles were purged and re-resolved under the new baseline: rustc/cargo **1.100.1**, edition 2024, `rust-version = "1.100"`, resolver 3, cargo `unused_dependencies` lint, Python 3.12 (uv 0.13.12, ruff 0.17.6, mypy 2.4.1). Crates were upgraded to the latest versions on crates.io, notably axum 0.8.9, esp-idf-svc 0.54.2 (esp-idf-hal 0.48.0, esp-idf-sys 0.39.0) and embuild 0.33.7. No Node.js manifest exists.
+
+| Check | Outcome |
+|---|---|
+| `make ci`: rustfmt, ruff + strict mypy, `./scripts/test.sh` (`cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`), relay build | **PASS**: 12/12 structural checks; 7,237 codec assertions; 21/21 Rust tests; no Clippy warnings; release relay build |
+| `RUSTFLAGS=-W rust-2024-compatibility` on the pre-upgrade code | One finding: a tail-expression drop-order change in the relay `proxy` timeout path. On a timeout, the reply receiver could close before `PendingGuard` quarantined the tunnel. **Fixed** by borrowing the receiver; the lint is now clean |
+| `make audit`: gitleaks, trivy (`Cargo.lock`, `uv.lock`), `cargo audit` | **PASS**: no leaks; 0 vulnerabilities across 247 crates; 1 informational warning (`chrono` unmaintained, ESP build tooling). The 9 earlier `heapless` warnings were resolved by heapless 0.9 |
+| ESP-only code (`cfg(target_os = "espidf")`) | **Not compiled.** Every API used was checked against the esp-idf-svc 0.54.2 / esp-idf-hal 0.48.0 sources; three call sites were migrated (`Peripheral` wrapper removed, `Modem<'static>`, WebSocket `Text(WebSocketMessage)` now accepted only via `complete_str()`) |
+
+ESP Xtensa builds (which need the `esp` 1.100 toolchain), FAP SDK builds and hardware gates were **not** run. ESP-IDF stays at v5.2.5, which esp-idf-sys 0.39 deprecates but still builds with a warning.
+
+## Release workflow — 2026-12-04
+
+`.github/workflows/release-artifacts.yml` was added: tag/`workflow_dispatch` only, signing, draft release. Actions are pinned to the commit SHAs of their latest releases: checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2, cosign-installer v4.1.4 with cosign v3.1.6. Runners are `ubuntu-26.04`, `ubuntu-26.04-arm` and `macos-26`.
+
+| Check | Outcome |
+|---|---|
+| actionlint 1.7.12 (with shellcheck on `run:` blocks) | **PASS** (26.04 labels declared in `.github/actionlint.yaml`) |
+| zizmor 1.33.1, `--persona auditor`, online audits | **PASS**: no findings, including impostor-commit and known-vulnerable-action checks |
+| Structural check, plus 8 negative mutations (top-level write, unpinned action, PR trigger, branch push, no concurrency, extra write scope, persisted credentials, non-draft release) | **PASS**; every mutation rejected |
+| `scripts/release/*.sh` run locally | **PASS**: version/tag check, Apple mode selection (none / partial fails / complete), locked `aarch64-apple-darwin` build, macOS zip, checksums and cosign selection, draft creation and refusal to modify a published release. `cosign` and `gh` were recording stand-ins |
+| `make ci`, `make security`, all pre-commit hooks | **PASS** |
+
+**Not run:** the workflow on GitHub, the Linux musl builds (`tar --sort` needs GNU tar, so Linux packaging only runs on the runners), real Apple codesigning or notarization (no certificate here), and real Sigstore signing. The first tagged run is the first end-to-end test.
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.
@@ -57,7 +84,7 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 
 ## Release blockers
 
-- Generate and review `Cargo.lock` and ESP managed-component lock files; pin and record toolchain/SDK versions. The declared MSRV and current transitive dependencies have not been validated together.
+- Review the generated `Cargo.lock` and `uv.lock`; generate and review the ESP managed-component lock file on the first ESP build; pin and record toolchain/SDK versions. Build the firmware with the `esp` 1.100 toolchain against esp-idf-svc 0.54 and decide whether to move off the deprecated ESP-IDF v5.2.5.
 - Run all host Rust tests and Clippy; format/review with rustfmt; compile the relay, both firmware feature variants, and the companion against a selected SDK.
 - Exercise the hardware matrix and failure cases in `docs/BUILD.md`, including actual API/export compatibility, power/memory/stack/flash-partition use, GPIO invariance, file semantics, BLE/native radio lifecycle, TLS validation, WebSocket fragmentation/reconnection/destructor failure, local stop and cable/board/companion loss.
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**

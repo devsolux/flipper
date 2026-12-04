@@ -1,4 +1,4 @@
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::modem::Modem;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
@@ -10,7 +10,7 @@ use crate::config::Settings;
 /// Create the WiFi driver (consumes the modem peripheral) and apply initial config.
 /// Does NOT start or connect — call `start_and_connect` for that.
 pub fn create_wifi(
-    modem: Modem,
+    modem: Modem<'static>,
     sys_loop: EspSystemEventLoop,
     nvs: EspDefaultNvsPartition,
     settings: &Settings,

@@ -7,7 +7,7 @@ use esp_idf_svc::{
 use flipper_mcp::{
     config::{NvsConfig, Settings},
     log_buffer::LogBuffer,
-    mcp::{transport::HttpServerManager, McpServer},
+    mcp::{McpServer, transport::HttpServerManager},
     security::ToolPolicy,
     tunnel,
     uart::{FapMessage, FapProtocol, FlipperProtocol, UartTransport},

@@ -1,5 +1,5 @@
 //! Separate-MCU diagnostics. No raw command passthrough or RF job execution.
-use anyhow::{ensure, Result};
+use anyhow::{Result, ensure};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
@@ -22,7 +22,7 @@ impl<T: LineIo> MarauderAdapter<T> {
 /// protocolinfo reports maintenance capabilities, NOT the complete radio feature set.
 pub fn parse_protocol_info(line: &str, transaction: &str) -> Result<Option<Value>> {
     // Serial.print("> ") has no newline and may prefix the next machine response.
-    let line = line.strip_prefix("> ").unwrap_or(line);
+    let line = line.trim_prefix("> ");
     let Some(payload) = line.strip_prefix("@MARAUDER:") else {
         return Ok(None);
     };

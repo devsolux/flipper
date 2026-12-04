@@ -1,11 +1,11 @@
-use super::jsonrpc::{self, JsonRpcRequest, INVALID_PARAMS, METHOD_NOT_FOUND};
+use super::jsonrpc::{self, INVALID_PARAMS, JsonRpcRequest, METHOD_NOT_FOUND};
 use super::tools::ToolRegistry;
 use super::types::{ToolDefinition, ToolResult};
 use crate::{
     log_buffer::LogBuffer, marauder::MarauderDevice, security::ToolPolicy, uart::FlipperProtocol,
 };
 use anyhow::Result;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

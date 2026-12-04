@@ -165,7 +165,8 @@ github-bootstrap:
 
 # -----------------------------------------------------------------------------
 # Local CI and security gates. GitHub Actions runs no CI for this repository.
-#   make ci        rustfmt check, structural + C sanitizer tests, Rust tests, Clippy, relay build
+#   make ci        rustfmt + ruff/mypy checks, structural + C sanitizer tests, Rust tests,
+#                  Clippy (-D warnings), relay build
 #   make security  gitleaks (git history), trivy fs (HIGH/CRITICAL), workflow linters
 #   make audit     security + RustSec advisories + full-severity trivy report
 # None of these targets flashes hardware, publishes, deploys, commits or pushes.
@@ -186,7 +187,7 @@ WORKFLOWS      := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 
 need = @command -v $(1) >/dev/null 2>&1 || { echo "error: $(1) is required for make $@"; exit 1; }
 
-.PHONY: ci test-static fmt fmt-check security secrets vuln workflow-lint audit \
+.PHONY: ci test-static fmt fmt-check py-lint security secrets vuln workflow-lint audit \
 	hooks-install hooks-check audit-schedule audit-unschedule
 
 test-static:
@@ -198,7 +199,14 @@ fmt:
 fmt-check:
 	$(CARGO) +stable fmt --all -- --check
 
-ci: fmt-check
+# Python helper scripts: ruff + strict mypy from the uv dev group (pyproject.toml).
+py-lint:
+	$(call need,uv)
+	uv run --locked ruff check
+	uv run --locked ruff format --check
+	uv run --locked mypy
+
+ci: fmt-check py-lint
 	./scripts/test.sh
 	./scripts/build-relay.sh
 
@@ -214,7 +222,8 @@ workflow-lint:
 	@if [ -z "$(WORKFLOWS)" ]; then \
 		echo "No GitHub workflows present; nothing for actionlint/zizmor to check."; \
 	else \
-		actionlint $(WORKFLOWS) && zizmor $(WORKFLOWS); \
+		actionlint $(WORKFLOWS) && \
+		GH_TOKEN="$${GH_TOKEN:-$$(gh auth token 2>/dev/null)}" zizmor --persona auditor $(WORKFLOWS); \
 	fi
 
 security: secrets vuln workflow-lint

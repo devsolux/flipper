@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::mcp::types::{ToolDefinition, ToolResult};
 use crate::modules::traits::FlipperModule;
@@ -63,7 +63,7 @@ impl FlipperModule for InfraredModule {
                     _ => {
                         return ToolResult::error(
                             "Missing required parameters: protocol, address, command",
-                        )
+                        );
                     }
                 }
             }

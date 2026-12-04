@@ -1,5 +1,5 @@
-use crate::security::{validate_token, ToolPolicy};
-use anyhow::{ensure, Result};
+use crate::security::{ToolPolicy, validate_token};
+use anyhow::{Result, ensure};
 
 // Deliberately no Debug: this structure owns credentials.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]

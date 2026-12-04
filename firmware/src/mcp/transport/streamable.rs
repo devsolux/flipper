@@ -1,10 +1,11 @@
 use crate::{
-    mcp::{jsonrpc, McpServer},
-    security, MAX_REQUEST_BYTES, PROTOCOL_VERSION, VERSION,
+    MAX_REQUEST_BYTES, PROTOCOL_VERSION, VERSION,
+    mcp::{McpServer, jsonrpc},
+    security,
 };
 use anyhow::{Context, Result};
-use esp_idf_svc::http::server::{Configuration, EspHttpServer};
 use esp_idf_svc::http::Method;
+use esp_idf_svc::http::server::{Configuration, EspHttpServer};
 use esp_idf_svc::io::Write;
 use std::sync::Arc;
 

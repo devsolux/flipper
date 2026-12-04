@@ -3,7 +3,6 @@ use anyhow::{Context, Result};
 use esp_idf_svc::hal::{
     delay::TickType,
     gpio,
-    peripheral::Peripheral,
     uart::{self, UartDriver},
     units::Hertz,
 };
@@ -15,9 +14,9 @@ pub struct UartTransport {
 }
 impl UartTransport {
     pub fn new(
-        uart: impl Peripheral<P = impl uart::Uart> + 'static,
-        tx: impl Peripheral<P = impl gpio::OutputPin> + 'static,
-        rx: impl Peripheral<P = impl gpio::InputPin> + 'static,
+        uart: impl uart::Uart + 'static,
+        tx: impl gpio::OutputPin + 'static,
+        rx: impl gpio::InputPin + 'static,
         baud_rate: u32,
     ) -> Result<Self> {
         let config = uart::config::Config::default().baudrate(Hertz(baud_rate));

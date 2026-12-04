@@ -29,9 +29,18 @@ make ci                                # rustfmt check + full test.sh + relay bu
 make security                          # gitleaks history, trivy fs, workflow linters
 ```
 
-CI is local-first: GitHub Actions runs no tests or scans. Gates live in the `Makefile` and `.pre-commit-config.yaml` (install with `make hooks-install`). Do not add workflows triggered by `schedule`, `pull_request` or branch `push`; any future workflow is a tag/`workflow_dispatch` release job only, and nothing here publishes automatically.
+CI is local-first: GitHub Actions runs no tests or scans. Gates live in the `Makefile` and `.pre-commit-config.yaml` (install with `make hooks-install`). Do not add workflows triggered by `schedule`, `pull_request` or branch `push`. The only workflow, `.github/workflows/release-artifacts.yml` (tag/`workflow_dispatch`), builds the relay, signs it (Apple Developer ID + notarization when all `APPLE_*` secrets are set, otherwise cosign keyless) and creates a **draft** release; publishing stays a manual maintainer action. Keep its actions SHA-pinned to the latest releases and its write permissions job-scoped (`scripts/check_project.py` enforces this).
 
 FAP SDK builds and physical-device test gates are described in `docs/BUILD.md`. Run `cargo +stable fmt --all` when the toolchain is available, and review the diff. Do not claim a test/build was run merely because a command or CI job exists.
+
+## Dependency and runtime standards
+
+Before adding, upgrading or removing a dependency, or touching manifests or toolchain files, follow [`.agents/skills/dependency-and-runtime-standards/SKILL.md`](.agents/skills/dependency-and-runtime-standards/SKILL.md). Summary:
+
+- Baselines: Rust stable 1.100.1+, `edition = "2024"`, `rust-version = "1.100"` (the `esp` Xtensa toolchain tops out at 1.100.0); Python 3.12+; Node.js >= 24 if Node is ever added. Project version stays `1.0.0`. No legacy shims or polyfills.
+- Get versions from the registry, never from memory. Cargo constraints: `"X"` for >= 1.0, `"0.Y"` for 0.Y.Z, `"0.0.Z"` exact. Python: ranges, no `==` pins. npm: `"^X.Y.Z"`. Keep explicitly pinned entries.
+- Read changelogs for breaking bumps. Run `-W rust-2024-compatibility` before edition changes, since drop order changes silently. Keep the cargo `unused_dependencies` lint clean. Never hardcode internal `target/` subdirectories.
+- Purge build artifacts and lockfiles before re-resolving; verify with `make ci` and `make security`.
 
 ## Maintenance
 

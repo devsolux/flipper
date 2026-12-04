@@ -5,7 +5,7 @@ pub mod mdns;
 use crate::mcp::McpServer;
 use std::{
     any::Any,
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
 };
 
 pub fn start_mdns_if_available(hostname: &str) -> Option<Box<dyn Any + Send + 'static>> {

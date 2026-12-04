@@ -1,6 +1,6 @@
-use super::framing::{encode_payload, parse_reply, MAX_LINE_BYTES};
+use super::framing::{MAX_LINE_BYTES, encode_payload, parse_reply};
 use super::{protocol::FlipperProtocol, transport::UartTransport};
-use anyhow::{ensure, Result};
+use anyhow::{Result, ensure};
 use std::time::{Duration, Instant};
 
 pub enum FapMessage {
@@ -84,7 +84,10 @@ impl FapProtocol {
             .collect()
     }
     fn exchange(&mut self, kind: &str, payload: &str, timeout: Duration) -> Result<String> {
-        ensure!(!self.quarantined, "ADAPTER_DESYNCHRONIZED: restart board and companion app; execution outcome was uncertain");
+        ensure!(
+            !self.quarantined,
+            "ADAPTER_DESYNCHRONIZED: restart board and companion app; execution outcome was uncertain"
+        );
         self.sequence = self
             .sequence
             .checked_add(1)

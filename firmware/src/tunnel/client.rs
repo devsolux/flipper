@@ -1,11 +1,12 @@
 //! One authenticated, outbound WSS connection. No inbound remote shell.
-use crate::{mcp::McpServer, security::validate_token, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES};
-use anyhow::{ensure, Result};
+use crate::{MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, mcp::McpServer, security::validate_token};
+use anyhow::{Result, ensure};
 use esp_idf_svc::ws::client::{EspWebSocketClient, EspWebSocketClientConfig, WebSocketEventType};
 use std::{
     sync::{
+        Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
+        mpsc,
     },
     thread,
     time::Duration,
@@ -71,13 +72,19 @@ fn run_session(
                     WebSocketEventType::Connected => {
                         callback_connected.store(true, Ordering::Release)
                     }
-                    WebSocketEventType::Text(text) => {
-                        // The SDK wrapper does not expose fragment offsets. Accept only a complete
-                        // bounded JSON request; malformed/fragmented input closes this session.
-                        if text.len() > MAX_REQUEST_BYTES
-                            || crate::mcp::jsonrpc::parse_request(text).is_err()
-                            || tx.try_send(text.to_string()).is_err()
-                        {
+                    WebSocketEventType::Text(message) => {
+                        // Accept only a complete bounded JSON request delivered in one event.
+                        // Chunks are never reassembled: a chunk of a larger or peer-fragmented
+                        // message, invalid UTF-8 or malformed input closes this session.
+                        let accepted = match message.complete_str() {
+                            Some(Ok(text)) => {
+                                text.len() <= MAX_REQUEST_BYTES
+                                    && crate::mcp::jsonrpc::parse_request(text).is_ok()
+                                    && tx.try_send(text.to_string()).is_ok()
+                            }
+                            _ => false,
+                        };
+                        if !accepted {
                             callback_failed.store(true, Ordering::Release);
                         }
                     }

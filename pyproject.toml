@@ -1,0 +1,25 @@
+# Host helper scripts only (stdlib, no runtime dependencies); not a distributable package.
+# Dev tools: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`.
+[project]
+name = "flipper-mcp-scripts"
+version = "1.0.0"
+description = "Host-side helper scripts for Flipper MCP"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+include = ["scripts/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["scripts"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1,<3.0.0",
+    "ruff>=0.17.6,<0.18.0",
+]

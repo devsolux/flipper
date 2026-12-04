@@ -18,6 +18,12 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+      - id: py-lint
+        name: ruff + mypy (make py-lint)
+        entry: make py-lint
+        language: system
+        types: [python]
+        pass_filenames: false
       - id: shellcheck
         name: shellcheck
         entry: shellcheck
@@ -36,7 +42,7 @@ repos:
         pass_filenames: false
       # --- pre-push: replaces GitHub branch/PR checks --------------------------
       - id: local-ci
-        name: make ci (rustfmt, tests, Clippy, relay build)
+        name: make ci (rustfmt, ruff/mypy, tests, Clippy, relay build)
         entry: make ci
         language: system
         pass_filenames: false

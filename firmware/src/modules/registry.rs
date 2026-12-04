@@ -1,6 +1,6 @@
 use super::{builtin, traits::FlipperModule};
 use crate::mcp::types::{ToolDefinition, ToolResult};
-use crate::security::{harden_definition, validate_arguments, ToolPolicy};
+use crate::security::{ToolPolicy, harden_definition, validate_arguments};
 use crate::uart::FlipperProtocol;
 use anyhow::Result;
 use serde_json::Value;
@@ -54,13 +54,14 @@ impl ModuleRegistry {
             return ToolResult::error(error.to_string());
         }
         // Never queue a second operation behind a long-running device action.
-        let mut protocol =
-            match self.protocol.try_lock() {
-                Ok(protocol) => protocol,
-                Err(_) => return ToolResult::error(
+        let mut protocol = match self.protocol.try_lock() {
+            Ok(protocol) => protocol,
+            Err(_) => {
+                return ToolResult::error(
                     "DEVICE_BUSY: another operation is in progress or the adapter is unavailable",
-                ),
-            };
+                );
+            }
+        };
         for module in &self.modules {
             if module.tools().iter().any(|t| t.name == name) {
                 return module.execute(name, args, &mut *protocol);

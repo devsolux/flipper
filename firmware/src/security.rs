@@ -1,7 +1,7 @@
 //! Deterministic trust boundary. Model output is never authorization.
 use crate::mcp::types::ToolDefinition;
-use anyhow::{bail, ensure, Result};
-use serde_json::{json, Value};
+use anyhow::{Result, bail, ensure};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use subtle::ConstantTimeEq;
 
@@ -238,15 +238,15 @@ pub fn validate_arguments(tool: &ToolDefinition, args: &Value) -> Result<()> {
             }
         }
     }
-    if let Some(frequency) = args.get("frequency").and_then(Value::as_u64) {
-        if tool.name.starts_with("subghz_") {
-            ensure!(
-                (300_000_000..=348_000_000).contains(&frequency)
-                    || (387_000_000..=464_000_000).contains(&frequency)
-                    || (779_000_000..=928_000_000).contains(&frequency),
-                "frequency outside hardware range"
-            );
-        }
+    if let Some(frequency) = args.get("frequency").and_then(Value::as_u64)
+        && tool.name.starts_with("subghz_")
+    {
+        ensure!(
+            (300_000_000..=348_000_000).contains(&frequency)
+                || (387_000_000..=464_000_000).contains(&frequency)
+                || (779_000_000..=928_000_000).contains(&frequency),
+            "frequency outside hardware range"
+        );
     }
     if tool.name == "ir_tx_raw" {
         let timings = args["timings"].as_str().unwrap_or("");
@@ -268,7 +268,9 @@ pub fn validate_arguments(tool: &ToolDefinition, args: &Value) -> Result<()> {
     if tool.name == "ble_beacon" {
         let data = args["data"].as_str().unwrap_or("");
         ensure!(
-            data.len() <= 62 && data.len() % 2 == 0 && data.bytes().all(|b| b.is_ascii_hexdigit()),
+            data.len() <= 62
+                && data.len().is_multiple_of(2)
+                && data.bytes().all(|b| b.is_ascii_hexdigit()),
             "invalid BLE payload"
         );
         if let Some(mac) = args.get("mac").and_then(Value::as_str) {
@@ -299,7 +301,7 @@ pub fn validate_arguments(tool: &ToolDefinition, args: &Value) -> Result<()> {
     for key in ["address", "command", "key"] {
         if (tool.name == "ir_tx" || tool.name == "subghz_tx") && args.get(key).is_some() {
             let text = args[key].as_str().unwrap_or("");
-            let hex = text.strip_prefix("0x").unwrap_or(text);
+            let hex = text.trim_prefix("0x");
             let max_digits = if tool.name == "ir_tx" { 8 } else { 16 };
             if hex.is_empty()
                 || hex.len() > max_digits

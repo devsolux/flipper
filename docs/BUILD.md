@@ -2,9 +2,9 @@
 
 ## Toolchain requirements
 
-Host checks need Python **3.11+** (`tomllib`), Bash, a C compiler with AddressSanitizer/UndefinedBehaviorSanitizer, and a current stable Rust toolchain for the host library/relay tests. The workspace retains the original declared Rust minimum of 1.77, but dependency resolution and an MSRV build were not run; do not treat that declaration as validated for today's transitive dependencies.
+Host checks need Python **3.12+**, Bash, a C compiler with AddressSanitizer/UndefinedBehaviorSanitizer, Rust stable **1.100.1+** for the host library/relay tests, and `uv` for the Python lint tools (`pyproject.toml` dev group: ruff, mypy). The workspace uses edition 2024, `rust-version = "1.100"` and resolver 3, so dependencies resolve to the newest versions compatible with Rust 1.100. Dependency and runtime rules are in [the standards skill](../.agents/skills/dependency-and-runtime-standards/SKILL.md).
 
-ESP firmware uses the `esp` Xtensa Rust toolchain, `ldproxy`, the ESP-IDF system prerequisites and **ESP-IDF v5.2.5** selected in `firmware/.cargo/config.toml`. The crate versions remain `esp-idf-svc 0.51` / `esp-idf-hal 0.45`. mDNS and WebSocket components are declared in Cargo managed-component metadata; the virtual workspace explicitly selects `ESP_IDF_SYS_ROOT_CRATE=flipper-mcp`. The exact resulting dependency graph has not been resolved here.
+ESP firmware uses the `esp` Xtensa Rust toolchain, `ldproxy`, the ESP-IDF system prerequisites and **ESP-IDF v5.2.5** selected in `firmware/.cargo/config.toml`. The firmware depends on `esp-idf-svc 0.54` (bringing `esp-idf-hal 0.48` and `esp-idf-sys 0.39`) and `embuild 0.33`; the ESP build against these versions has **not** been run. `esp-idf-sys 0.39` deprecates ESP-IDF releases before 5.3 (a build warning, not an error) and defaults to v5.5.5. The project stays on v5.2.5 until a newer IDF is validated on hardware: on IDF 5.4+ the station interface also gets IPv6 autoconfiguration, which would likely expose the HTTP endpoint over IPv6. mDNS and WebSocket components are declared in Cargo managed-component metadata; the virtual workspace explicitly selects `ESP_IDF_SYS_ROOT_CRATE=flipper-mcp`. The exact resulting dependency graph has not been resolved here.
 
 The companion needs the official Flipper firmware SDK and `ufbt`/FBT. No exact SDK commit/API compatibility has been validated for this source update. Select and record the SDK revision, compile, resolve any exported-API mismatch against that revision, and run the hardware checks before distributing a `.fap`.
 
@@ -37,21 +37,51 @@ A successful ELF link does not prove it fits a flash partition. Inspect the actu
 
 ### Reproducibility gate
 
-The uploaded archive supplied no `Cargo.lock`; toolchain/network limitations prevented generating one here. The first successful dependency resolution must generate it, and the ESP component resolver's lock file must also be reviewed and preserved. Record exact SDK/toolchain versions, inspect dependency licenses/advisories, and then use locked builds in release automation. The local `make ci` gate currently resolves dependencies; it is **not** a reproducible or hardware release pipeline.
+`Cargo.lock` and `uv.lock` are generated with `cargo generate-lockfile` and `uv lock` and must be reviewed before committing. The ESP component resolver's lock file is produced by the first ESP build and must also be reviewed and preserved. Record exact SDK/toolchain versions, inspect dependency licenses/advisories, and then use locked builds in release automation. The local `make ci` gate currently resolves dependencies; it is **not** a reproducible or hardware release pipeline.
 
 ## Local CI and security gates
 
-GitHub Actions runs no CI, tests or scans for this repository; there are no `schedule`, `pull_request` or branch-`push` workflows and no Dependabot jobs. The same checks run locally from the `Makefile`:
+GitHub Actions runs no CI, tests or scans for this repository; there are no `schedule`, `pull_request` or branch-`push` workflows and no Dependabot jobs. The only workflow builds and signs releases (see [Releases](#releases)). The same checks run locally from the `Makefile`:
 
 | Command | Runs |
 |---|---|
 | `make ci` | `cargo +stable fmt --all -- --check`, `./scripts/test.sh`, `./scripts/build-relay.sh` |
-| `make security` | `gitleaks git --redact` over git history, `trivy fs` failing on HIGH/CRITICAL, `actionlint` + `zizmor` on any workflow file |
+| `make security` | `gitleaks git --redact` over git history, `trivy fs` failing on HIGH/CRITICAL, `actionlint` + `zizmor --persona auditor` (online audits with a `gh` token) on the release workflow |
 | `make audit` | `make security`, `cargo audit` (needs `Cargo.lock`), full-severity `trivy fs` report |
 | `make hooks-install` | `pre-commit` hooks from `.pre-commit-config.yaml`: gitleaks on staged changes, rustfmt, shellcheck and `make test-static` before each commit; `make ci` and `make security` before each push |
 | `make audit-schedule` | optional per-user launchd agent running `make audit` weekly; `make audit-unschedule` removes it |
 
 The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit`) are installed separately; no target installs them. On Homebrew, keg-only `rustup` proxies are put first on `PATH` so that `cargo +stable` works even when a Homebrew `rust` formula is installed. None of these targets flashes, publishes, deploys, commits or pushes.
+
+## Releases
+
+[`.github/workflows/release-artifacts.yml`](../.github/workflows/release-artifacts.yml) is the only workflow. It runs on a `v*` tag push or a manual `workflow_dispatch`, never on branch pushes, pull requests or schedules, and only after `make ci && make security` have passed locally (the pre-push hook runs both).
+
+1. **Check version:** the tag must equal `v` + `[workspace.package].version`.
+2. **Build:** locked release builds of the relay with Rust 1.100.1: static `x86_64-unknown-linux-musl` (`ubuntu-26.04`), `aarch64-unknown-linux-musl` (`ubuntu-26.04-arm`) and `aarch64-apple-darwin` (`macos-26`). Firmware and the FAP are not built or released (see the release checks below).
+3. **Sign the macOS build** in the `apple-signing` environment. If all six secrets below are set, the binary is codesigned with a Developer ID certificate (hardened runtime) and the zip is notarized. If all are empty, it falls back to cosign. A partial set fails the run.
+4. **Checksums and cosign:** `SHA256SUMS` covers every archive. Sigstore cosign (keyless, GitHub OIDC; installed by `sigstore/cosign-installer`) signs `SHA256SUMS` and every archive without an Apple signature, writing `<file>.sigstore.json` bundles.
+5. **Draft release:** tag runs create or refresh a **draft** GitHub release with verification instructions. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
+
+| Secret (`apple-signing` environment) | Content |
+|---|---|
+| `APPLE_CERTIFICATE_P12_BASE64` | Developer ID Application certificate + key, `.p12`, base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12` |
+| `APPLE_SIGNING_IDENTITY` | For example `Developer ID Application: Name (TEAMID)` |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | App Store Connect API key for `notarytool` |
+| `APPLE_API_KEY_P8_BASE64` | That API key's `.p8`, base64 |
+
+Verify a download with `sha256sum --check --ignore-missing SHA256SUMS`, then:
+
+```bash
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/OWNER/REPO/.github/workflows/release-artifacts.yml@refs/tags/vX.Y.Z" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+```
+
+Keyless signatures are recorded in Sigstore's **public** Rekor transparency log, and the signing certificate names the repository and workflow. For a private repository that makes the repository name and tag public.
+
+Actions are pinned to full commit SHAs of their latest releases, and the runner labels are the newest generally available images. To update, resolve each release tag to its commit (dereferencing annotated tags), then run `make workflow-lint`: actionlint, plus zizmor's `auditor` persona with online audits when `gh` is signed in. The release scripts in `scripts/release/` can be run locally.
 
 ## Provisioning
 
