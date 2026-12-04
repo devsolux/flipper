@@ -51,12 +51,7 @@ impl FlipperModule for SystemModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        _args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, _args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "system_device_info" => "device_info",
             "system_power_info" => "power info",

@@ -44,25 +44,22 @@ impl FlipperModule for SubGhzModule {
                     "required": ["frequency"]
                 }),
             },
-                    "required": ["file"]
-                }),
-            },
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "subghz_tx" => {
                 let protocol_name = args.get("protocol").and_then(|v| v.as_str());
                 let key = args.get("key").and_then(|v| v.as_str());
                 let frequency = args.get("frequency").and_then(|v| v.as_i64());
                 match (protocol_name, key, frequency) {
-                    (Some(p), Some(k), Some(f)) => format!("subghz tx {} {} {}", p, k.strip_prefix("0x").unwrap_or(k), f),
+                    (Some(p), Some(k), Some(f)) => format!(
+                        "subghz tx {} {} {}",
+                        p,
+                        k.strip_prefix("0x").unwrap_or(k),
+                        f
+                    ),
                     _ => {
                         return ToolResult::error(
                             "Missing required parameters: protocol, key, frequency",
@@ -75,7 +72,10 @@ impl FlipperModule for SubGhzModule {
                     Some(f) => f,
                     None => return ToolResult::error("Missing required parameter: frequency"),
                 };
-                let duration = args.get("duration").and_then(|v| v.as_i64()).unwrap_or(5000);
+                let duration = args
+                    .get("duration")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(5000);
                 format!("subghz rx {} {}", freq, duration)
             }
             _ => return ToolResult::error(format!("Unknown subghz tool: {}", tool)),

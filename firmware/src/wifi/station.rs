@@ -19,10 +19,7 @@ pub fn create_wifi(
         bail!("WiFi SSID is empty — create config.txt on Flipper SD card");
     }
 
-    let mut wifi = BlockingWifi::wrap(
-        EspWifi::new(modem, sys_loop.clone(), Some(nvs))?,
-        sys_loop,
-    )?;
+    let mut wifi = BlockingWifi::wrap(EspWifi::new(modem, sys_loop.clone(), Some(nvs))?, sys_loop)?;
 
     apply_config(&mut wifi, settings)?;
     Ok(wifi)
@@ -31,14 +28,28 @@ pub fn create_wifi(
 /// Apply SSID/password configuration to the WiFi driver.
 fn apply_config(wifi: &mut BlockingWifi<EspWifi<'static>>, settings: &Settings) -> Result<()> {
     settings.validate()?;
-    ensure!(settings.wifi_ssid.len() <= 32, "SSID too long (max 32 bytes)");
-    ensure!(settings.wifi_password.len() <= 64, "Password too long (max 64 bytes)");
+    ensure!(
+        settings.wifi_ssid.len() <= 32,
+        "SSID too long (max 32 bytes)"
+    );
+    ensure!(
+        settings.wifi_password.len() <= 64,
+        "Password too long (max 64 bytes)"
+    );
 
     let auth = parse_auth_method(&settings.wifi_auth, settings.wifi_password.is_empty());
     info!("WiFi auth: {:?} (config='{}')", auth, settings.wifi_auth);
     let config = Configuration::Client(ClientConfiguration {
-        ssid: settings.wifi_ssid.as_str().try_into().map_err(|_| anyhow::anyhow!("SSID exceeds driver capacity"))?,
-        password: settings.wifi_password.as_str().try_into().map_err(|_| anyhow::anyhow!("WiFi password exceeds driver capacity"))?,
+        ssid: settings
+            .wifi_ssid
+            .as_str()
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("SSID exceeds driver capacity"))?,
+        password: settings
+            .wifi_password
+            .as_str()
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("WiFi password exceeds driver capacity"))?,
         auth_method: auth,
         ..Default::default()
     });
@@ -82,7 +93,8 @@ pub fn start_and_connect(wifi: &mut BlockingWifi<EspWifi<'static>>) -> Result<()
     wifi.connect().context("WiFi connect failed")?;
     info!("WiFi connected");
 
-    wifi.wait_netif_up().context("Network interface failed to come up")?;
+    wifi.wait_netif_up()
+        .context("Network interface failed to come up")?;
 
     let ip_info = wifi.wifi().sta_netif().get_ip_info()?;
     info!("WiFi connected — IP: {}", ip_info.ip);

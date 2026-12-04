@@ -50,12 +50,7 @@ impl FlipperModule for RfidModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "rfid_read" => "rfid read".to_string(),
             "rfid_read_and_save" => match args.get("path").and_then(|v| v.as_str()) {

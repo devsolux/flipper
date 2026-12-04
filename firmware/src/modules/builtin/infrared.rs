@@ -49,12 +49,7 @@ impl FlipperModule for InfraredModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "ir_tx" => {
                 let ir_protocol = args.get("protocol").and_then(|v| v.as_str());

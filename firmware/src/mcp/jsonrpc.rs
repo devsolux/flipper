@@ -17,22 +17,51 @@ pub struct JsonRpcRequest {
     pub params: Option<Value>,
 }
 #[derive(Debug)]
-pub struct RpcError { pub code: i32, pub message: &'static str }
+pub struct RpcError {
+    pub code: i32,
+    pub message: &'static str,
+}
 
 /// MCP requests have a non-null string/integer ID; only an absent ID is a notification.
 pub fn parse_request(body: &str) -> Result<JsonRpcRequest, RpcError> {
-    let invalid = || RpcError { code: INVALID_REQUEST, message: "Invalid JSON-RPC request" };
-    if body.len() > crate::MAX_REQUEST_BYTES { return Err(invalid()); }
-    let value: Value = serde_json::from_str(body).map_err(|_| RpcError { code: PARSE_ERROR, message: "Invalid JSON" })?;
-    let object = value.as_object().ok_or_else(invalid)?;
-    if object.get("jsonrpc").and_then(Value::as_str) != Some("2.0") { return Err(invalid()); }
-    let method = object.get("method").and_then(Value::as_str).ok_or_else(invalid)?;
-    if method.is_empty() || method.len() > 128 || !method.is_ascii() { return Err(invalid()); }
-    if let Some(id) = object.get("id") {
-        if !(id.is_string() || id.as_i64().is_some() || id.as_u64().is_some()) { return Err(invalid()); }
-        if id.as_str().is_some_and(|s| s.len() > 128) { return Err(invalid()); }
+    let invalid = || RpcError {
+        code: INVALID_REQUEST,
+        message: "Invalid JSON-RPC request",
+    };
+    if body.len() > crate::MAX_REQUEST_BYTES {
+        return Err(invalid());
     }
-    if object.get("params").is_some_and(|params| !params.is_object()) { return Err(invalid()); }
-    if object.contains_key("result") || object.contains_key("error") { return Err(invalid()); }
+    let value: Value = serde_json::from_str(body).map_err(|_| RpcError {
+        code: PARSE_ERROR,
+        message: "Invalid JSON",
+    })?;
+    let object = value.as_object().ok_or_else(invalid)?;
+    if object.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+        return Err(invalid());
+    }
+    let method = object
+        .get("method")
+        .and_then(Value::as_str)
+        .ok_or_else(invalid)?;
+    if method.is_empty() || method.len() > 128 || !method.is_ascii() {
+        return Err(invalid());
+    }
+    if let Some(id) = object.get("id") {
+        if !(id.is_string() || id.as_i64().is_some() || id.as_u64().is_some()) {
+            return Err(invalid());
+        }
+        if id.as_str().is_some_and(|s| s.len() > 128) {
+            return Err(invalid());
+        }
+    }
+    if object
+        .get("params")
+        .is_some_and(|params| !params.is_object())
+    {
+        return Err(invalid());
+    }
+    if object.contains_key("result") || object.contains_key("error") {
+        return Err(invalid());
+    }
     serde_json::from_value(value).map_err(|_| invalid())
 }

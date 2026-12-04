@@ -50,12 +50,7 @@ impl FlipperModule for IButtonModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "ibutton_read" => "ikey read".to_string(),
             "ibutton_read_and_save" => match args.get("path").and_then(|v| v.as_str()) {

@@ -38,12 +38,7 @@ impl FlipperModule for NfcModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "nfc_detect" => "nfc detect".to_string(),
             "nfc_emulate" => match args.get("path").and_then(|v| v.as_str()) {

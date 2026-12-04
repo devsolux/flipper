@@ -27,7 +27,13 @@ impl LogBuffer {
         let h = elapsed / 3600;
         let m = (elapsed % 3600) / 60;
         let s = elapsed % 60;
-        let line = format!("[{:02}:{:02}:{:02}] {}", h, m, s, msg.chars().take(MAX_LINE_LEN).collect::<String>());
+        let line = format!(
+            "[{:02}:{:02}:{:02}] {}",
+            h,
+            m,
+            s,
+            msg.chars().take(MAX_LINE_LEN).collect::<String>()
+        );
 
         let mut buf = self.lines.lock().unwrap();
         if buf.len() >= MAX_LINES {
@@ -43,5 +49,7 @@ impl LogBuffer {
 }
 
 impl Default for LogBuffer {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }

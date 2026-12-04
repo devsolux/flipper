@@ -1,9 +1,18 @@
-use std::time::{Duration, Instant};
-use anyhow::{Context, Result};
-use esp_idf_svc::hal::{delay::TickType, gpio, peripheral::Peripheral, uart::{self, UartDriver}, units::Hertz};
 use super::framing::LineDecoder;
+use anyhow::{Context, Result};
+use esp_idf_svc::hal::{
+    delay::TickType,
+    gpio,
+    peripheral::Peripheral,
+    uart::{self, UartDriver},
+    units::Hertz,
+};
+use std::time::{Duration, Instant};
 
-pub struct UartTransport { driver: UartDriver<'static>, decoder: LineDecoder }
+pub struct UartTransport {
+    driver: UartDriver<'static>,
+    decoder: LineDecoder,
+}
 impl UartTransport {
     pub fn new(
         uart: impl Peripheral<P = impl uart::Uart> + 'static,
@@ -12,9 +21,19 @@ impl UartTransport {
         baud_rate: u32,
     ) -> Result<Self> {
         let config = uart::config::Config::default().baudrate(Hertz(baud_rate));
-        let driver = UartDriver::new(uart, tx, rx, Option::<gpio::AnyIOPin>::None,
-            Option::<gpio::AnyIOPin>::None, &config).context("UART initialization failed")?;
-        Ok(Self { driver, decoder: LineDecoder::default() })
+        let driver = UartDriver::new(
+            uart,
+            tx,
+            rx,
+            Option::<gpio::AnyIOPin>::None,
+            Option::<gpio::AnyIOPin>::None,
+            &config,
+        )
+        .context("UART initialization failed")?;
+        Ok(Self {
+            driver,
+            decoder: LineDecoder::default(),
+        })
     }
     pub fn write_raw(&self, mut data: &[u8]) -> Result<()> {
         while !data.is_empty() {
@@ -22,7 +41,9 @@ impl UartTransport {
             anyhow::ensure!(written > 0, "UART write made no progress");
             data = &data[written..];
         }
-        self.driver.wait_tx_done(TickType::new_millis(500).ticks()).context("UART TX timeout")?;
+        self.driver
+            .wait_tx_done(TickType::new_millis(500).ticks())
+            .context("UART TX timeout")?;
         Ok(())
     }
     /// Timeout applies to the entire call, not repeatedly to each byte.
@@ -34,7 +55,11 @@ impl UartTransport {
             let ticks = TickType::new_millis(remaining.as_millis().max(1) as u64).ticks();
             match self.driver.read(&mut byte, ticks) {
                 Ok(0) => return Ok(None),
-                Ok(_) => if let Some(line) = self.decoder.push(byte[0]) { return line.map(Some); },
+                Ok(_) => {
+                    if let Some(line) = self.decoder.push(byte[0]) {
+                        return line.map(Some);
+                    }
+                }
                 Err(error) if error.code() == esp_idf_svc::sys::ESP_ERR_TIMEOUT => return Ok(None),
                 Err(error) => return Err(error.into()),
             }
@@ -43,6 +68,10 @@ impl UartTransport {
     }
 }
 impl crate::marauder::LineIo for UartTransport {
-    fn write(&mut self, bytes: &[u8]) -> Result<()> { self.write_raw(bytes) }
-    fn read_line(&mut self, timeout_ms: u32) -> Result<Option<String>> { UartTransport::read_line(self, timeout_ms) }
+    fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        self.write_raw(bytes)
+    }
+    fn read_line(&mut self, timeout_ms: u32) -> Result<Option<String>> {
+        UartTransport::read_line(self, timeout_ms)
+    }
 }

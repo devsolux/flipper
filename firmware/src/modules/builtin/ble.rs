@@ -161,12 +161,7 @@ impl FlipperModule for BleModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "ble_info" => "ble info".to_string(),
             "ble_beacon" => {
@@ -197,7 +192,9 @@ impl FlipperModule for BleModule {
                     None => return ToolResult::error("Missing required parameter: text"),
                 };
                 // Reject oversized text; never silently truncate operator input.
-                if text.len() > 200 || !text.is_ascii() { return ToolResult::error("Text must be at most 200 ASCII bytes"); }
+                if text.len() > 200 || !text.is_ascii() {
+                    return ToolResult::error("Text must be at most 200 ASCII bytes");
+                }
                 let mut cmd = format!("ble hid_type {}", text);
                 if let Some(delay) = args.get("delay").and_then(|v| v.as_i64()) {
                     cmd.push_str(&format!(" --delay {}", delay));

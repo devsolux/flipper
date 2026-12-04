@@ -76,12 +76,7 @@ impl FlipperModule for StorageModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "storage_list" => match args.get("path").and_then(|v| v.as_str()) {
                 Some(p) => format!("storage list {}", p),
@@ -95,10 +90,12 @@ impl FlipperModule for StorageModule {
                 let path = args.get("path").and_then(|v| v.as_str());
                 let data = args.get("data").and_then(|v| v.as_str());
                 match (path, data) {
-                    (Some(p), Some(d)) => return match protocol.write_file(p, d) {
-                        Ok(()) => ToolResult::success(format!("Wrote {} text bytes", d.len())),
-                        Err(error) => ToolResult::error(format!("Write failed: {error}")),
-                    },
+                    (Some(p), Some(d)) => {
+                        return match protocol.write_file(p, d) {
+                            Ok(()) => ToolResult::success(format!("Wrote {} text bytes", d.len())),
+                            Err(error) => ToolResult::error(format!("Write failed: {error}")),
+                        }
+                    }
                     _ => return ToolResult::error("Missing required parameters: path, data"),
                 }
             }

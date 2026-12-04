@@ -1,10 +1,10 @@
-use std::sync::{Arc, Mutex};
-use anyhow::Result;
-use serde_json::Value;
+use super::{builtin, traits::FlipperModule};
 use crate::mcp::types::{ToolDefinition, ToolResult};
 use crate::security::{harden_definition, validate_arguments, ToolPolicy};
 use crate::uart::FlipperProtocol;
-use super::{builtin, traits::FlipperModule};
+use anyhow::Result;
+use serde_json::Value;
+use std::sync::{Arc, Mutex};
 
 pub struct ModuleRegistry {
     modules: Vec<Box<dyn FlipperModule>>,
@@ -18,26 +18,49 @@ impl ModuleRegistry {
         let mut definitions: Vec<_> = modules.iter().flat_map(|m| m.tools()).collect();
         definitions.iter_mut().for_each(harden_definition);
         definitions.sort_by(|a, b| a.name.cmp(&b.name));
-        anyhow::ensure!(!definitions.windows(2).any(|p| p[0].name == p[1].name), "duplicate tool definitions");
+        anyhow::ensure!(
+            !definitions.windows(2).any(|p| p[0].name == p[1].name),
+            "duplicate tool definitions"
+        );
         policy.validate_names(&definitions)?;
-        Ok(Self { modules, definitions, policy, protocol })
+        Ok(Self {
+            modules,
+            definitions,
+            policy,
+            protocol,
+        })
     }
     pub fn list_all_tools(&self) -> Vec<ToolDefinition> {
-        self.definitions.iter().filter(|t| self.policy.permits(&t.name)).cloned().collect()
+        self.definitions
+            .iter()
+            .filter(|t| self.policy.permits(&t.name))
+            .cloned()
+            .collect()
     }
     pub fn validate_call(&self, name: &str, args: &Value) -> Result<()> {
-        let tool = self.definitions.iter().find(|d| d.name == name)
+        let tool = self
+            .definitions
+            .iter()
+            .find(|d| d.name == name)
             .ok_or_else(|| anyhow::anyhow!("unknown tool"))?;
-        anyhow::ensure!(self.policy.permits(name), "tool disabled by local operator policy");
+        anyhow::ensure!(
+            self.policy.permits(name),
+            "tool disabled by local operator policy"
+        );
         validate_arguments(tool, args)
     }
     pub fn call_tool(&self, name: &str, args: &Value) -> ToolResult {
-        if let Err(error) = self.validate_call(name, args) { return ToolResult::error(error.to_string()); }
+        if let Err(error) = self.validate_call(name, args) {
+            return ToolResult::error(error.to_string());
+        }
         // Never queue a second operation behind a long-running device action.
-        let mut protocol = match self.protocol.try_lock() {
-            Ok(protocol) => protocol,
-            Err(_) => return ToolResult::error("DEVICE_BUSY: another operation is in progress or the adapter is unavailable"),
-        };
+        let mut protocol =
+            match self.protocol.try_lock() {
+                Ok(protocol) => protocol,
+                Err(_) => return ToolResult::error(
+                    "DEVICE_BUSY: another operation is in progress or the adapter is unavailable",
+                ),
+            };
         for module in &self.modules {
             if module.tools().iter().any(|t| t.name == name) {
                 return module.execute(name, args, &mut *protocol);

@@ -55,12 +55,7 @@ impl FlipperModule for GpioModule {
         ]
     }
 
-    fn execute(
-        &self,
-        tool: &str,
-        args: &Value,
-        protocol: &mut dyn FlipperProtocol,
-    ) -> ToolResult {
+    fn execute(&self, tool: &str, args: &Value, protocol: &mut dyn FlipperProtocol) -> ToolResult {
         let command = match tool {
             "gpio_set" => {
                 let pin = args.get("pin").and_then(|v| v.as_str());
