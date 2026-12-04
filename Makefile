@@ -162,3 +162,92 @@ github-bootstrap:
 	@$(MAKE) github-initial-commit
 	@$(MAKE) github-repo-create
 	@$(MAKE) github-verify
+
+# -----------------------------------------------------------------------------
+# Local CI and security gates. GitHub Actions runs no CI for this repository.
+#   make ci        rustfmt check, structural + C sanitizer tests, Rust tests, Clippy, relay build
+#   make security  gitleaks (git history), trivy fs (HIGH/CRITICAL), workflow linters
+#   make audit     security + RustSec advisories + full-severity trivy report
+# None of these targets flashes hardware, publishes, deploys, commits or pushes.
+# -----------------------------------------------------------------------------
+
+# Homebrew's keg-only rustup keeps its `+toolchain` proxies off PATH, where a
+# Homebrew `rust` formula can shadow them; the scripts need `cargo +stable`.
+RUSTUP_PROXY_DIR ?= $(firstword $(wildcard /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin))
+ifneq ($(RUSTUP_PROXY_DIR),)
+export PATH := $(RUSTUP_PROXY_DIR):$(PATH)
+endif
+# make 3.81 resolves directly executed recipe commands with its original PATH.
+CARGO ?= $(if $(RUSTUP_PROXY_DIR),$(RUSTUP_PROXY_DIR)/cargo,cargo)
+
+TRIVY_SEVERITY ?= HIGH,CRITICAL
+TRIVY_FLAGS    ?= --skip-dirs target --skip-dirs firmware/.embuild
+WORKFLOWS      := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
+
+need = @command -v $(1) >/dev/null 2>&1 || { echo "error: $(1) is required for make $@"; exit 1; }
+
+.PHONY: ci test-static fmt fmt-check security secrets vuln workflow-lint audit \
+	hooks-install hooks-check audit-schedule audit-unschedule
+
+test-static:
+	./scripts/test.sh --static
+
+fmt:
+	$(CARGO) +stable fmt --all
+
+fmt-check:
+	$(CARGO) +stable fmt --all -- --check
+
+ci: fmt-check
+	./scripts/test.sh
+	./scripts/build-relay.sh
+
+secrets:
+	$(call need,gitleaks)
+	gitleaks git --redact -v .
+
+vuln:
+	$(call need,trivy)
+	trivy fs --exit-code 1 --severity $(TRIVY_SEVERITY) $(TRIVY_FLAGS) .
+
+workflow-lint:
+	@if [ -z "$(WORKFLOWS)" ]; then \
+		echo "No GitHub workflows present; nothing for actionlint/zizmor to check."; \
+	else \
+		actionlint $(WORKFLOWS) && zizmor $(WORKFLOWS); \
+	fi
+
+security: secrets vuln workflow-lint
+
+audit: security
+	@test -f Cargo.lock || { echo "error: Cargo.lock is missing; run make ci first"; exit 1; }
+	$(call need,cargo-audit)
+	$(CARGO) audit
+	trivy fs --exit-code 0 $(TRIVY_FLAGS) .
+
+# Git gates from .pre-commit-config.yaml: pre-commit = fast checks, pre-push = ci + security.
+hooks-install:
+	$(call need,pre-commit)
+	pre-commit install --hook-type pre-commit --hook-type pre-push
+
+hooks-check:
+	pre-commit run --all-files
+
+# Optional weekly `make audit` via a per-user launchd agent (never GitHub `schedule`).
+AUDIT_LABEL ?= local.flipper-mcp.audit
+AUDIT_PLIST := $(HOME)/Library/LaunchAgents/$(AUDIT_LABEL).plist
+AUDIT_LOG   ?= $(HOME)/Library/Logs/flipper-mcp-audit.log
+
+audit-schedule:
+	@mkdir -p "$(dir $(AUDIT_PLIST))" "$(dir $(AUDIT_LOG))"
+	sed -e 's|@LABEL@|$(AUDIT_LABEL)|g' -e 's|@ROOT@|$(CURDIR)|g' \
+		-e 's|@PATH@|$(PATH)|g' -e 's|@LOG@|$(AUDIT_LOG)|g' \
+		scripts/launchd/audit.plist.in > "$(AUDIT_PLIST)"
+	plutil -lint "$(AUDIT_PLIST)"
+	-launchctl bootout gui/$$(id -u) "$(AUDIT_PLIST)" 2>/dev/null
+	launchctl bootstrap gui/$$(id -u) "$(AUDIT_PLIST)"
+	@echo "Weekly audit scheduled (Mondays 09:30); log: $(AUDIT_LOG)"
+
+audit-unschedule:
+	-launchctl bootout gui/$$(id -u) "$(AUDIT_PLIST)"
+	rm -f "$(AUDIT_PLIST)"

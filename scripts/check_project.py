@@ -114,12 +114,20 @@ class ProjectChecks(unittest.TestCase):
         self.assertNotIn("tx_from_file", read("flipper-app/flipper_mcp.c"))
 
     def test_09_no_automatic_publishing_or_write_permissions(self) -> None:
-        source = read(".github/workflows/ci.yml")
-        self.assertIn("contents: read", source)
-        for prohibited in ("contents: write", "aws s3", "gsutil", "upload-cloud-storage", "publish-relay", "espflash flash"):
-            self.assertNotIn(prohibited, source)
-        for script in ("scripts/build.sh", "scripts/build-relay.sh"):
-            self.assertNotIn("espflash flash", read(script))
+        # Local-first CI: tests and scans run via the Makefile and .pre-commit-config.yaml.
+        # A remaining workflow may only be a tag/manual release job with read-only defaults.
+        self.assertFalse((ROOT / ".github/workflows/ci.yml").exists())
+        self.assertFalse((ROOT / ".github/dependabot.yml").exists())
+        for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+            source, name = path.read_text(), str(path.relative_to(ROOT))
+            self.assertIn("contents: read", source, name)
+            for prohibited in ("contents: write", "aws s3", "gsutil", "upload-cloud-storage", "publish-relay",
+                               "espflash flash", "schedule:", "pull_request", "branches:", "branches-ignore:"):
+                self.assertNotIn(prohibited, source, f"{name}: {prohibited}")
+            if "push:" in source:
+                self.assertIn("tags:", source, f"{name}: push trigger must be tag-only")
+        for script in ("scripts/build.sh", "scripts/build-relay.sh", "Makefile", ".pre-commit-config.yaml"):
+            self.assertNotIn("espflash flash", read(script), script)
         self.assertNotIn("Cargo.lock", "\n".join(line for line in read(".gitignore").splitlines() if not line.startswith("#")))
 
     def test_10_python_helpers_parse(self) -> None:

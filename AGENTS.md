@@ -25,7 +25,11 @@ From the repository root:
 ./scripts/build-relay.sh               # build only
 ./scripts/build.sh                     # configured ESP toolchain, build only
 ./scripts/build.sh --marauder          # optional separate-MCU adapter
+make ci                                # rustfmt check + full test.sh + relay build
+make security                          # gitleaks history, trivy fs, workflow linters
 ```
+
+CI is local-first: GitHub Actions runs no tests or scans. Gates live in the `Makefile` and `.pre-commit-config.yaml` (install with `make hooks-install`). Do not add workflows triggered by `schedule`, `pull_request` or branch `push`; any future workflow is a tag/`workflow_dispatch` release job only, and nothing here publishes automatically.
 
 FAP SDK builds and physical-device test gates are described in `docs/BUILD.md`. Run `cargo +stable fmt --all` when the toolchain is available, and review the diff. Do not claim a test/build was run merely because a command or CI job exists.
 

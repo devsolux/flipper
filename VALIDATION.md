@@ -34,7 +34,22 @@ NOTE: --static excludes all Rust, ESP-IDF, FAP SDK, and hardware builds/tests.
 
 The code/structure checks intentionally distinguish tested C helpers from uncompiled Rust and native SDK code. Test-only tokens are dummy repeated characters, and configuration examples contain unusable placeholders. The source manifest and archive checksum supplied with the deliverable provide integrity checking, not proof of hardware correctness or a comprehensive secret/security audit.
 
+## Local-first CI run — 2026-12-04
+
+GitHub Actions CI was removed and replaced by local gates (`make ci`, `make security`, `make audit`, `.pre-commit-config.yaml`). Executed on macOS arm64 (Apple Silicon) with rustc/cargo 1.92.0 stable via rustup, Apple clang 21, gitleaks 8.30.1, trivy 0.76.2, cargo-audit 0.22.1, actionlint 1.7.12, zizmor 1.33.1, shellcheck 0.12.0 and pre-commit 4.7.0. No board was flashed, and nothing was committed, pushed or published.
+
+| Check | Outcome |
+|---|---|
+| `make ci`: `cargo fmt --check`, `./scripts/test.sh`, `./scripts/build-relay.sh` | **PASS**: 12/12 structural checks; 7,237 codec assertions; **21/21 Rust tests** (17 core, 4 relay); Clippy with no warnings; relay release build |
+| `make security`: gitleaks (git history, redacted), `trivy fs` HIGH/CRITICAL, workflow lint | **PASS**: no leaks; 0 vulnerabilities in `Cargo.lock`; no workflow files remain |
+| `make audit`: `cargo audit` + full-severity trivy | **PASS, 0 vulnerabilities**; 10 informational RustSec warnings in ESP-only dependencies: `heapless` 0.8.0 unsound (9, via `esp-idf-svc`/`esp-idf-hal`) and `chrono` unmaintained (via `build-time` ← `esp-idf-sys`) |
+| `pre-commit run --all-files` and `--hook-stage pre-push` (scratch clone) | **PASS** for every hook |
+
+The first compile found that `firmware/src/modules/builtin/subghz.rs` did not parse: the removed `subghz_tx_from_file` definition had left three lines behind. Those lines were deleted, and `cargo fmt --all` was applied to the whole workspace for the first time. That run also resolved dependencies and generated `Cargo.lock`, which still needs review before it is committed. ESP Xtensa builds, FAP SDK builds and all hardware gates were **not** run.
+
 ## Tests present but not executed
+
+The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.
 
 There are **21 Rust tests**: 17 in `firmware/tests/core.rs` and four in `relay/src/lib.rs`. They cover deterministic permissions, malformed RPCs, notification non-execution, common stop authority, settings rollback, injection/path limits, wire decoding, bounded logs, busy adapters, correlated Marauder diagnostics, relay authentication, request ID preservation, cancellation and connection-generation cleanup. These tests were written, not run.
 

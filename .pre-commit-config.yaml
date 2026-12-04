@@ -1,0 +1,51 @@
+# Local-first git gates; GitHub Actions runs no CI for this repository.
+# Every hook calls a locally installed tool (language: system): nothing is
+# downloaded and nothing flashes, publishes or deploys. Install: make hooks-install
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      # --- pre-commit: fast checks -------------------------------------------
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact -v
+        language: system
+        pass_filenames: false
+      - id: rustfmt
+        name: rustfmt check (make fmt-check)
+        entry: make fmt-check
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+      - id: static-checks
+        name: structural checks + C codec sanitizer tests (make test-static)
+        entry: make test-static
+        language: system
+        pass_filenames: false
+      - id: workflow-lint
+        name: actionlint + zizmor (release workflows only)
+        entry: make workflow-lint
+        language: system
+        files: ^\.github/workflows/
+        pass_filenames: false
+      # --- pre-push: replaces GitHub branch/PR checks --------------------------
+      - id: local-ci
+        name: make ci (rustfmt, tests, Clippy, relay build)
+        entry: make ci
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: local-security
+        name: make security (gitleaks history, trivy, workflow lint)
+        entry: make security
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

@@ -37,7 +37,21 @@ A successful ELF link does not prove it fits a flash partition. Inspect the actu
 
 ### Reproducibility gate
 
-The uploaded archive supplied no `Cargo.lock`; toolchain/network limitations prevented generating one here. The first successful dependency resolution must generate it, and the ESP component resolver's lock file must also be reviewed and preserved. Record exact SDK/toolchain versions, inspect dependency licenses/advisories, and then use locked builds in release automation. CI currently resolves dependencies; it is **not** a reproducible or hardware release pipeline.
+The uploaded archive supplied no `Cargo.lock`; toolchain/network limitations prevented generating one here. The first successful dependency resolution must generate it, and the ESP component resolver's lock file must also be reviewed and preserved. Record exact SDK/toolchain versions, inspect dependency licenses/advisories, and then use locked builds in release automation. The local `make ci` gate currently resolves dependencies; it is **not** a reproducible or hardware release pipeline.
+
+## Local CI and security gates
+
+GitHub Actions runs no CI, tests or scans for this repository; there are no `schedule`, `pull_request` or branch-`push` workflows and no Dependabot jobs. The same checks run locally from the `Makefile`:
+
+| Command | Runs |
+|---|---|
+| `make ci` | `cargo +stable fmt --all -- --check`, `./scripts/test.sh`, `./scripts/build-relay.sh` |
+| `make security` | `gitleaks git --redact` over git history, `trivy fs` failing on HIGH/CRITICAL, `actionlint` + `zizmor` on any workflow file |
+| `make audit` | `make security`, `cargo audit` (needs `Cargo.lock`), full-severity `trivy fs` report |
+| `make hooks-install` | `pre-commit` hooks from `.pre-commit-config.yaml`: gitleaks on staged changes, rustfmt, shellcheck and `make test-static` before each commit; `make ci` and `make security` before each push |
+| `make audit-schedule` | optional per-user launchd agent running `make audit` weekly; `make audit-unschedule` removes it |
+
+The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit`) are installed separately; no target installs them. On Homebrew, keg-only `rustup` proxies are put first on `PATH` so that `cargo +stable` works even when a Homebrew `rust` formula is installed. None of these targets flashes, publishes, deploys, commits or pushes.
 
 ## Provisioning
 

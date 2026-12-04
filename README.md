@@ -67,6 +67,8 @@ The board's HTTP endpoint is `http://DEVICE_IP:8080/mcp`. It is **plaintext**, e
 ./scripts/build.sh --marauder
 ```
 
+CI runs locally, not on GitHub Actions: `make ci` (rustfmt check, full tests, relay build) and `make security` (gitleaks, trivy, workflow linters). `make hooks-install` wires them into `pre-commit`/`pre-push` git hooks; see [the build guide](docs/BUILD.md#local-ci-and-security-gates).
+
 No script installs toolchains, downloads prebuilt firmware, flashes automatically, publishes artifacts, or deploys infrastructure. The explicit flash helper requires both an existing ELF and a serial-port argument. First dependency resolution must generate and review `Cargo.lock` and the ESP managed-component lock file; neither was available in the uploaded project.
 
 ## Project map

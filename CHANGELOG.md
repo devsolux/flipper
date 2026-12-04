@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- CI is local-first: removed the GitHub Actions source-check workflow and added `make ci`, `make security`, `make audit`, `pre-commit`/`pre-push` hooks and an optional launchd weekly audit. The structural check now rejects CI-only workflows, Dependabot and non-release workflow triggers.
+- Applied `cargo fmt --all` to the workspace (formatting only).
+
+### Fixed
+
+- `firmware/src/modules/builtin/subghz.rs` did not parse: the removed `subghz_tx_from_file` definition had left three lines behind. Host Rust tests now compile and pass.
+
 ## 1.0.0 — 2026-10-21
 
 Fresh, breaking source baseline; no legacy migration or compatibility aliases.
