@@ -1,4 +1,4 @@
-# Flipper MCP companion — source 1.0.0
+# Flipper MCP companion
 
 Native Flipper FAP for the ESP32-S2 Rust server in this workspace. Build both sides from matching source. It implements a **custom versioned UART protocol**, not a generic stock-CLI bridge.
 

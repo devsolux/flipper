@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.0.0"
+APP_NAME = "Flipper MCP"
+APP_ID = "com.devsolux.flipper"
 # Generated or third-party trees (virtualenv, build output, caches) are not project files.
 SKIP_DIRS = {".git", ".venv", "target", ".embuild", ".mypy_cache", ".ruff_cache", "__pycache__"}
 
@@ -151,7 +153,6 @@ class ProjectChecks(unittest.TestCase):
             "flipper-c2-client",
             "shared",
             "infra",
-            ".github/workflows/release.yml",
             "firmware/src/modules/c_tool.rs",
             "firmware/src/modules/discovery.rs",
             "firmware/src/modules/config.rs",
@@ -265,6 +266,27 @@ class ProjectChecks(unittest.TestCase):
                 "marauder_not_implemented": sum(e["status"] == "not_implemented" for e in m),
             },
         )
+
+    def test_13_identity_icon_and_release_runners(self) -> None:
+        relay = read("relay/src/lib.rs")
+        self.assertIn(f'pub const APP_NAME: &str = "{APP_NAME}";', relay)
+        self.assertIn(f'pub const APP_ID: &str = "{APP_ID}";', relay)
+        self.assertIn(f'IDENTIFIER="{APP_ID}"', read("scripts/release/apple.sh"))
+        makefile = read("Makefile")
+        self.assertIn(f"APP_ID   ?= {APP_ID}\n", makefile)
+        self.assertIn("AUDIT_LABEL ?= $(APP_ID).audit", makefile)
+        readme = read("README.md")
+        self.assertIn('<img src="assets/flipper.png"', readme)
+        self.assertIn(f'<h1 align="center">{APP_NAME}</h1>', readme)
+        icon = (ROOT / "assets/flipper.png").read_bytes()
+        self.assertEqual(icon[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertFalse((ROOT / "flipper.png").exists(), "the icon lives in assets/")
+        self.assertIn('include_bytes!("../../assets/flipper.png")', read("relay/src/tray.rs"))
+        workflow = read(".github/workflows/release.yml")
+        labels = re.findall(r"\b(ubuntu-[\w.-]+)", workflow)
+        self.assertTrue(labels)
+        self.assertEqual(set(labels), {"ubuntu-24.04", "ubuntu-24.04-arm"})
+        self.assertIn("FEATURES: tray", workflow)
 
 
 if __name__ == "__main__":

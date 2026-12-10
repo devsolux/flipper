@@ -1,4 +1,4 @@
-# Working on Flipper MCP 1.0.0
+# Working on Flipper MCP
 
 Read this file, `README.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md`, `docs/TOOL_COVERAGE.md`, and `VALIDATION.md` before making changes. Read the implementation and relevant tests; documentation is not proof that hardware behavior has been verified.
 
@@ -9,6 +9,7 @@ Read this file, `README.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md`, `docs/T
 - The companion executes native Flipper APIs using a custom, correlated UART protocol. It is not the stock Flipper CLI. UART0 is GPIO43/44 at 115200. Expansion/UART ownership and the initial PING handshake matter.
 - One outstanding transaction per physical adapter. A timeout means uncertain outcome, not permission to retry. A cancelled/failed relay transaction quarantines its tunnel session.
 - The server's enabled flag gates both local and relayed requests. A local stop does not preempt an already admitted physical operation.
+- The relay's optional desktop tray (cargo feature `tray`) only starts, restarts and stops the relay. Restart validates new settings before stopping the running relay; stop refuses new work and lets the admitted request finish. It is not a policy surface.
 - Keep credentials out of Debug output, logs, errors, version control, URL parameters, test fixtures, and returned tool results. Test-only tokens must be clearly dummy values.
 - Local provisioning, bearer authentication, origin rejection, exact opt-in tool names, bounds and the file sandbox are mandatory. Existing security tests must not be weakened to pass.
 - Each capability entry must accurately say whether it is implemented in source, default-enabled, removed, or unimplemented. Do not count Marauder CLI names as working MCP tools.
@@ -29,7 +30,7 @@ make ci                                # rustfmt check + full test.sh + relay bu
 make security                          # gitleaks history, trivy fs, workflow linters
 ```
 
-CI is local-first: GitHub Actions runs no tests or scans. Gates live in the `Makefile` and `.pre-commit-config.yaml` (install with `make hooks-install`). Do not add workflows triggered by `schedule`, `pull_request` or branch `push`. The only workflow, `.github/workflows/release-artifacts.yml` (tag/`workflow_dispatch`), builds the relay, signs it (Apple Developer ID + notarization when all `APPLE_*` secrets are set, otherwise cosign keyless) and creates a **draft** release; publishing stays a manual maintainer action. Keep its actions SHA-pinned to the latest releases and its write permissions job-scoped (`scripts/check_project.py` enforces this).
+CI is local-first: GitHub Actions runs no tests or scans. Gates live in the `Makefile` and `.pre-commit-config.yaml` (install with `make hooks-install`). Do not add workflows triggered by `schedule`, `pull_request` or branch `push`. The only workflow, `.github/workflows/release.yml` (tag/`workflow_dispatch`), builds the relay, signs it (Apple Developer ID + notarization when all `APPLE_*` secrets are set, otherwise cosign keyless) and creates a **draft** release; publishing stays a manual maintainer action. Keep its actions SHA-pinned to the latest releases and its write permissions job-scoped (`scripts/check_project.py` enforces this).
 
 FAP SDK builds and physical-device test gates are described in `docs/BUILD.md`. Run `cargo +stable fmt --all` when the toolchain is available, and review the diff. Do not claim a test/build was run merely because a command or CI job exists.
 
@@ -44,6 +45,6 @@ Before adding, upgrading or removing a dependency, or touching manifests or tool
 
 ## Maintenance
 
-Version truth is `[workspace.package].version` in `Cargo.toml`; the FAP manifest and wire handshake must match the source release. FAP binaries encode only major/minor version fields, so keep the complete source version in metadata and the wire handshake. Update `config/capabilities.json` and the Markdown coverage matrix together. Keep `Cargo.lock` and ESP managed-component lock files once generated and reviewed; do not fabricate them.
+The product name is `Flipper MCP` and the identifier is `com.devsolux.flipper` (relay `APP_ID`, tray ID, macOS codesign identifier, launchd label prefix); the project icon is `assets/flipper.png`. `scripts/check_project.py` keeps these consistent. Version truth is `[workspace.package].version` in `Cargo.toml`; the FAP manifest and wire handshake must match the source release. FAP binaries encode only major/minor version fields, so keep the complete source version in metadata and the wire handshake. Update `config/capabilities.json` and the Markdown coverage matrix together. Keep `Cargo.lock` and ESP managed-component lock files once generated and reviewed; do not fabricate them.
 
 No automatic publishing, cloud deployment, remote installation, flashing, production writes, commits or pushes are authorized by a code change. Build scripts must not imply consent to flash. Preserve user changes and make the smallest coherent change.

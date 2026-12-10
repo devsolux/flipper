@@ -1,4 +1,4 @@
-# Protocol contracts — 1.0.0
+# Protocol contracts
 
 ## HTTP / MCP
 

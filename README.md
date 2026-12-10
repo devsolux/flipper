@@ -1,21 +1,49 @@
-# Flipper MCP — 1.0.0
+<p align="center">
+  <img src="assets/flipper.png" alt="Flipper MCP icon" width="128" height="128">
+</p>
 
-A fresh source baseline for a **native Rust MCP server on the ESP32-S2 WiFi board**, a matching **Flipper Zero companion FAP**, and an optional authenticated, single-device relay. This is not a host-side replacement for the on-device server.
+<h1 align="center">Flipper MCP</h1>
 
-> **Release status:** source revision **1.0.0**, not a hardware-validated binary release. The C wire-codec sanitizer tests and structural checks were executed. Rust tests, Xtensa/ESP-IDF builds, FAP SDK builds, and physical-device tests were **not** executed in the preparation environment. See [VALIDATION.md](VALIDATION.md) before building or flashing.
+<p align="center">
+  A native Rust <strong>Model Context Protocol</strong> server for the Flipper Zero ESP32-S2 WiFi board,<br>
+  a matching Flipper companion app, and an optional authenticated relay with a desktop tray.
+</p>
 
-## What is actually supported in source
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-f39c12">
+  <img alt="Rust 1.100+, edition 2024" src="https://img.shields.io/badge/rust-1.100%2B%20%C2%B7%202024-b7410e">
+  <img alt="MCP protocol 2025-11-25" src="https://img.shields.io/badge/MCP-2025--11--25-4c6ef5">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f9e44">
+</p>
 
-| Surface | 1.0.0 status |
+---
+
+> [!IMPORTANT]
+> **Flipper MCP 1.0.0 is a source release, not a hardware-validated binary.** Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally. ESP-IDF/Xtensa firmware builds, Flipper SDK builds and physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
+
+## Overview
+
+Flipper MCP lets a trusted MCP client operate a Flipper Zero through a fixed, deterministic tool registry. The server runs **on the ESP32-S2 WiFi board itself**; it is not a host-side replacement.
+
+| Component | Path | Role |
+|---|---|---|
+| **Firmware** | [`firmware/`](firmware/) | Rust MCP server on the ESP32-S2: fixed registry, deterministic policy, bearer authentication, correlated UART client, optional WSS tunnel |
+| **Companion** | [`flipper-app/`](flipper-app/) | Native Flipper FAP: local SD provisioning, versioned UART protocol, native Flipper API handlers |
+| **Relay** | [`relay/`](relay/) | Optional single-device HTTPS-to-WebSocket relay for remote clients; forwards authenticated envelopes and never interprets tools |
+| **Desktop tray** | [`relay/src/tray.rs`](relay/src/tray.rs) | Optional relay front end for the menu bar (macOS) or system tray (Linux): status, **Restart** and **Quit** |
+
+## Capabilities
+
+| Surface | Status |
 |---|---|
-| Flipper built-in definitions | **34** retained across nine modules; hardware verification is pending |
+| Flipper built-in tools | **34** implemented in source across nine modules; hardware verification pending |
 | Default permission set | **9** read-only tools; the other **25** require an exact local allowlist |
-| Misleading/unsafe/legacy definitions | **12 removed**, not hidden behind aliases |
-| Saved-file Sub-GHz transmit | **1 blocked/unimplemented** source definition removed from the executable catalog because its native handler did not start radio TX |
-| ESP32 Marauder | **62 commands inventoried**; only the optional `protocolinfo` adapter is implemented in source; the other **61 are not implemented** |
-| MCP | Stateless, authenticated Streamable HTTP, protocol `2025-11-25`; no legacy SSE |
+| Removed definitions | **12** misleading, unsafe or legacy definitions removed (no hidden aliases) |
+| Saved-file Sub-GHz transmit | **Not implemented**; removed from the executable catalog |
+| ESP32 Marauder | **62** commands inventoried; only the optional `protocolinfo` adapter is implemented, the other **61** are not |
+| MCP transport | Stateless, authenticated Streamable HTTP, protocol `2025-11-25`; no SSE |
 
-**This version does not claim complete Marauder tool support.** The full, machine-readable [capability inventory](config/capabilities.json) and [coverage matrix](docs/TOOL_COVERAGE.md) distinguish source implementation, removal, and pending work. A command in an upstream CLI is not automatically an MCP tool.
+All radio, emulation, HID, configuration and storage-mutation tools are **disabled by default**. The machine-readable [capability inventory](config/capabilities.json) and the [coverage matrix](docs/TOOL_COVERAGE.md) separate source implementation, removal and pending work. A command in an upstream CLI is not automatically an MCP tool.
 
 ## Architecture
 
@@ -28,7 +56,7 @@ Trusted MCP client -- Bearer HTTP on isolated LAN --> ESP32-S2 Rust server
                                                         |
                                                  native Flipper APIs
 
-Remote client -- HTTPS + client token --> optional relay (one device)
+Remote client -- HTTPS + client token --> optional relay (one device, desktop tray optional)
                                            ^
                                            | authenticated outbound WSS
                                            +---------------- ESP32-S2
@@ -36,51 +64,111 @@ Remote client -- HTTPS + client token --> optional relay (one device)
 Optional, separate Marauder MCU <-- UART1 --> ESP32-S2 diagnostics adapter
 ```
 
-The companion uses a **versioned custom protocol**, not the stock Flipper CLI. Install matching 1.0.0 source builds on both sides. The firmware waits for the companion's handshake before sending UART traffic. The Flipper UART link uses ESP32-S2 **GPIO43 TX / GPIO44 RX at 115200**. The optional Marauder UART uses **GPIO1 TX / GPIO2 RX**, subject to actual board routing and electrical validation.
+- The companion speaks a **versioned custom protocol**, not the stock Flipper CLI. Build both sides from the same source; the firmware waits for the companion's `PING|1.0.0` handshake before sending UART traffic.
+- Flipper UART: ESP32-S2 **GPIO43 TX / GPIO44 RX at 115200**. Optional Marauder UART: **GPIO1 TX / GPIO2 RX**, subject to board routing and electrical validation.
+- One outstanding transaction per physical adapter. A timeout means an **unknown outcome**; nothing is retried automatically.
+- Marauder is a separate MCU and firmware. BLE tools in this project run on the **Flipper**, not on the ESP32-S2.
 
-Marauder firmware and this server are not combined into one firmware image. BLE commands retained in this project run on the **Flipper**, not the ESP32-S2. A separate Marauder board needs its own suitable radio capabilities.
+See [architecture](docs/ARCHITECTURE.md) and [protocol contracts](docs/PROTOCOL.md) for the full design.
 
-## Local configuration
+## Quick start
 
-1. Build the matching firmware and FAP following [the build guide](docs/BUILD.md). Do not treat an unbuilt source archive as a flashable release.
-2. Generate a token with `python3 scripts/new-token.py`. Copy [the configuration example](config/config.example.txt) to `/ext/apps_data/flipper_mcp/config.txt` on the Flipper SD card, replace the placeholders, and keep all seven keys.
-3. Launch the companion, load the SD configuration, and reboot the board after a successful configuration acknowledgement. Firmware configuration is persisted atomically as one NVS record; existing runtime configuration is disabled until reboot.
-4. Start with `allowed_tools=` empty. Only the nine read-only definitions are then advertised. Enable additional specific tools locally only for authorized hardware and targets.
+### 1. Requirements
 
-The managed file directory is `/ext/apps_data/flipper_mcp/files`. Paths outside it, traversal, whitespace, and noncanonical names are rejected. Storage transfer is deliberately **bounded text**, not a general binary-file protocol.
+| Purpose | Tools |
+|---|---|
+| Host checks and relay | Rust stable **1.100.1+**, Python **3.12+**, [`uv`](https://docs.astral.sh/uv/), a C compiler with ASan/UBSan |
+| Firmware | Espressif `esp` Xtensa Rust toolchain, `ldproxy`, ESP-IDF **v5.2.5** prerequisites |
+| Companion | Official Flipper firmware SDK with `ufbt`/FBT |
+| Security gates | `gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit` |
 
-The board's HTTP endpoint is `http://DEVICE_IP:8080/mcp`. It is **plaintext**, even with a bearer token: use an isolated, trusted LAN. Remote access must terminate TLS at a correctly configured reverse proxy, with the relay bound to loopback by default. See [security](SECURITY.md) and [protocol details](docs/PROTOCOL.md).
+No script installs toolchains, downloads prebuilt firmware or flashes automatically.
 
-## Build and verify
+### 2. Verify and build
 
 ```bash
-# Python 3.12+ and a C compiler with ASan/UBSan support:
-./scripts/test.sh --static
-
-# On Rust stable 1.100.1+ (edition 2024); no hardware access:
-./scripts/test.sh
-./scripts/build-relay.sh
-
-# On a configured ESP Rust/ESP-IDF toolchain; build only:
-./scripts/build.sh
-# Optional separate-MCU diagnostic adapter:
-./scripts/build.sh --marauder
+make ci                          # rustfmt, ruff + mypy, structural + C sanitizer tests, Rust tests, Clippy, relay build
+./scripts/build.sh               # ESP32-S2 firmware (build only)
+./scripts/build.sh --marauder    # with the optional separate-MCU adapter
 ```
 
-CI runs locally, not on GitHub Actions: `make ci` (rustfmt check, full tests, relay build) and `make security` (gitleaks, trivy, workflow linters). `make hooks-install` wires them into `pre-commit`/`pre-push` git hooks. Tagged releases build and sign the relay (Apple notarization or cosign) as a draft release; see [the build guide](docs/BUILD.md#local-ci-and-security-gates).
+Build the companion from `flipper-app/` with your recorded SDK revision (normally `ufbt`). Details and release gates are in [the build guide](docs/BUILD.md).
 
-No script installs toolchains, downloads prebuilt firmware, flashes automatically, publishes artifacts, or deploys infrastructure. The explicit flash helper requires both an existing ELF and a serial-port argument. `Cargo.lock` and `uv.lock` come from `cargo generate-lockfile` / `uv lock` and are reviewed before committing. The ESP managed-component lock file only appears after the first ESP build and must be reviewed then.
+### 3. Provision the board
 
-## Project map
+1. Generate a token: `python3 scripts/new-token.py`.
+2. Copy [the configuration example](config/config.example.txt) to `/ext/apps_data/flipper_mcp/config.txt` on the Flipper SD card, replace every placeholder and keep all seven keys.
+3. Launch the companion, load the configuration, then reboot the board after the configuration is acknowledged.
+4. Start with `allowed_tools=` empty: only the nine read-only tools are advertised. Enable further tools by exact name, and only for hardware and targets you are authorized to use.
 
-- [`firmware/`](firmware/): deterministic policy, fixed registry, MCP core, UART protocol, ESP transport and optional Marauder probe.
-- [`flipper-app/`](flipper-app/): native Flipper FAP and shared, host-tested C wire codec.
-- [`relay/`](relay/): single-device authenticated HTTP-to-WebSocket relay with bounded, correlated requests.
-- [`tests/`](tests/), [`firmware/tests/`](firmware/tests/): native codec and Rust regression tests.
-- [`docs/`](docs/): architecture, protocol, build instructions, complete coverage and primary-source references.
+The board serves `http://DEVICE_IP:8080/mcp`. This is **plaintext HTTP** even with a bearer token: use it only on an isolated, trusted LAN. The managed file root is `/ext/apps_data/flipper_mcp/files`; paths outside it are rejected.
 
-## Release notes
+## Relay and desktop tray
 
-See [CHANGELOG.md](CHANGELOG.md), [UPDATE_REPORT.md](UPDATE_REPORT.md), and [VALIDATION.md](VALIDATION.md). This is intentionally a fresh baseline: no migration layer, old API aliases, pseudo-C tool registration, dynamic SD-card tool execution, C2 components, identity spoofing, or legacy deployment scaffolding is retained.
+The relay gives remote clients one authenticated path to one board. It binds to loopback by default and belongs behind a TLS reverse proxy.
 
-The original [MIT license](LICENSE) and attribution are preserved. Use only with authorization over the hardware, radio environment, files, and connected devices involved.
+```bash
+cp config/relay.env.example config/relay.env && chmod 600 config/relay.env   # then fill in the tokens
+make tray                                                                     # relay with desktop tray
+./scripts/build-relay.sh && target/release/flipper-mcp-relay --env-file config/relay.env   # headless
+```
+
+| Action | Tray | Headless | Behavior |
+|---|---|---|---|
+| **Restart** | menu item | `SIGHUP` | Re-reads the settings file and validates it **before** touching the running relay. Invalid settings keep the current relay running. |
+| **Quit / stop** | menu item | `SIGINT`, `SIGTERM` | Refuses new requests and device sessions, lets the admitted request finish, then closes the tunnel. Nothing is cancelled early or retried. |
+
+The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE` format of [`config/relay.env.example`](config/relay.env.example); without `--env-file` the relay reads the same keys from its environment. The tray is the cargo feature `tray` (menu bar on macOS, StatusNotifierItem on Linux, no GTK). The macOS release binary includes it as `flipper-mcp-relay --tray`, while the static Linux release binaries are headless.
+
+## Make targets
+
+| Target | Purpose |
+|---|---|
+| `make ci` | Local CI: formatting, Python lint, structural and C sanitizer tests, Rust tests and Clippy (with and without `tray`), relay build |
+| `make security` | `gitleaks` over git history, `trivy fs`, `actionlint` and `zizmor` on the release workflow |
+| `make audit` | `make security` plus RustSec advisories and a full-severity `trivy` report |
+| `make hooks-install` | Run fast checks before each commit, and `make ci` plus `make security` before each push |
+| `make tray` | Run the relay with its desktop tray using `RELAY_ENV` (default `config/relay.env`) |
+| `make clean` | Remove local release archives, build output (`target/`, `dist/`) and tool caches |
+| `make clean-all` | `make clean`, plus repository-local installs: `.venv`, ESP-IDF (`.embuild`), Flipper SDK (`.ufbt`), generated `sdkconfig` |
+
+The clean targets never remove lock files, local configuration, git hooks or the optional launchd audit agent.
+
+## Releases
+
+GitHub Actions runs **no** CI; every gate runs locally. The single [release workflow](.github/workflows/release.yml) runs only on `v*` tags or by hand, on Ubuntu 24.04 LTS and macOS runners. It does the following:
+
+- builds static `x86_64`/`aarch64` Linux musl relays and an Apple-silicon macOS relay with the tray;
+- codesigns and notarizes the macOS build as `com.devsolux.flipper` when Apple credentials are configured, and otherwise signs with Sigstore cosign;
+- writes signed `SHA256SUMS` and creates a **draft** release that a maintainer publishes manually.
+
+Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for verification commands.
+
+## Security
+
+- Local provisioning, bearer authentication, `Origin` rejection, exact opt-in tool names, argument bounds and the file sandbox are mandatory.
+- Credentials never belong in logs, errors, URLs, test fixtures, tool results or version control.
+- The allowlist is not a spectrum or target-permission database: authorization for each device and target remains the operator's responsibility.
+
+Read [SECURITY.md](SECURITY.md) before deploying.
+
+## Project layout
+
+```text
+assets/          project icon (README, desktop tray)
+config/          capability inventory, board and relay configuration examples
+docs/            architecture, protocol, build and release gates, tool coverage, sources
+firmware/        ESP32-S2 Rust MCP server
+flipper-app/     Flipper companion FAP and the shared, host-tested C wire codec
+relay/           single-device relay, lifecycle service and desktop tray
+scripts/         build, test, provisioning and release helpers
+tests/           native C codec tests (Rust tests live beside their crates)
+```
+
+## Documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [Protocol](docs/PROTOCOL.md) · [Build and release](docs/BUILD.md) · [Tool coverage](docs/TOOL_COVERAGE.md) · [Sources](docs/SOURCES.md) · [Security](SECURITY.md) · [Validation](VALIDATION.md) · [Changelog](CHANGELOG.md) · [Contributor guide](AGENTS.md)
+
+## License
+
+[MIT](LICENSE). The original license and attribution are preserved. Use Flipper MCP only with authorization over the hardware, radio environment, files and connected devices involved.

@@ -13,7 +13,7 @@ There is no AI call inside this execution path. A caller's model may propose a t
 | HTTP / WSS transport | Authentication, envelope delivery and transport limits | Duplicating device policy |
 | `FapProtocol` + UART transport | Exclusive framed I/O, correlation, deadlines and uncertainty quarantine | Stock CLI prompt scraping or silent retry |
 | Native FAP | Flipper SDK operations, companion UI and physical configuration handoff | Network authentication, model interpretation or generic C execution |
-| Relay | One authenticated device connection, one outstanding request, correlation and disconnect cleanup | Multi-device routing, tool policy, session replay or execution retries |
+| Relay | One authenticated device connection, one outstanding request, correlation, disconnect cleanup, graceful stop and validated restart (optionally from a desktop tray) | Multi-device routing, tool policy, session replay or execution retries |
 | Optional Marauder adapter | A correlated `protocolinfo` probe to a separate MCU | Assuming every upstream CLI command has a working MCP executor |
 
 ## Startup and configuration
@@ -31,6 +31,8 @@ The Flipper registry uses a nonblocking mutex acquisition. An overlapping operat
 Each Flipper command uses a monotonic positive transaction ID. Only the matching reply can complete it. Partial lines survive read timeouts; oversized/NUL/malformed lines are dropped or cause a fail-closed error. A physical timeout or framing uncertainty quarantines that adapter until restart. A native `CLI_ERR` is an explicit failure and does not itself imply loss of framing synchronization.
 
 The relay remaps client request IDs to unique internal IDs and preserves the original numeric/string ID in the response. It registers pending state before sending. A generation identifier ties cleanup to the exact WebSocket connection, so an old disconnect cannot clear a replacement session. Dropping an in-flight HTTP request, reaching a timeout, or losing the device removes pending state and closes an ambiguous session. Mutating commands are never automatically retried.
+
+Stopping the relay (tray Quit, `SIGINT`/`SIGTERM`) first marks it closed: new requests receive "not queued" and new device sessions are refused. The listener stops, the admitted request finishes or times out, and only then is the tunnel closed. A restart (tray Restart, `SIGHUP`) loads and validates settings before that stop, so invalid settings leave the running relay untouched. A restart builds fresh relay state; no pending entry or device session carries over.
 
 The stop gate prevents newly admitted requests. It cannot undo already admitted physical actions or immediately interrupt a native handler occupying the companion worker. A FAP exit or cable loss is not an authenticated success response; the next physical transaction can fail and quarantine the adapter.
 

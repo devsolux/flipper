@@ -23,6 +23,13 @@ use std::{
 use tokio::sync::{mpsc, oneshot, watch};
 use uuid::Uuid;
 
+pub mod service;
+
+/// Product name shown to people (tray, logs, release titles).
+pub const APP_NAME: &str = "Flipper MCP";
+/// Reverse-DNS identifier: tray ID, macOS code-signing identifier and launchd label prefix.
+pub const APP_ID: &str = "com.devsolux.flipper";
+
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
 
 pub struct Config {
@@ -65,6 +72,8 @@ struct Pending {
 struct Inner {
     device: Option<Device>,
     pending: Option<Pending>,
+    /// Set once a stop begins: no new request is admitted and no device may connect.
+    closed: bool,
 }
 pub struct AppState {
     config: Config,
@@ -94,6 +103,21 @@ impl AppState {
             .is_some_and(|p| p.generation == generation)
         {
             inner.pending.take(); // Wake the HTTP waiter with channel-closed.
+        }
+    }
+    /// Stop admitting requests and device sessions. An admitted request keeps running.
+    fn close(&self) {
+        self.inner.lock().unwrap().closed = true;
+    }
+    fn is_idle(&self) -> bool {
+        self.inner.lock().unwrap().pending.is_none()
+    }
+    /// Close the tunnel. A request still pending wakes with "outcome unknown"; nothing is retried.
+    fn disconnect_device(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.pending.take();
+        if let Some(device) = inner.device.take() {
+            let _ = device.close.send(true);
         }
     }
     fn complete(&self, generation: Uuid, body: &str) -> anyhow::Result<()> {
@@ -268,6 +292,14 @@ async fn proxy(State(state): State<Arc<AppState>>, headers: HeaderMap, bytes: By
     let generation;
     {
         let mut inner = state.inner.lock().unwrap();
+        if inner.closed {
+            return failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                original_id,
+                -32000,
+                "Relay is stopping; operation was not queued",
+            );
+        }
         if inner.pending.is_some() {
             return failure(
                 StatusCode::CONFLICT,
@@ -353,9 +385,9 @@ async fn device_session(state: Arc<AppState>, socket: WebSocket) {
     let (close, mut closed) = watch::channel(false);
     {
         let mut inner = state.inner.lock().unwrap();
-        if inner.device.is_some() {
+        if inner.closed || inner.device.is_some() {
             return;
-        } // One device, no silent takeover.
+        } // One device, no silent takeover, and none while stopping.
         inner.device = Some(Device {
             generation,
             outgoing,
@@ -491,6 +523,55 @@ mod tests {
         assert!(state.inner.lock().unwrap().pending.is_none());
         assert!(state.inner.lock().unwrap().device.is_none());
         assert!(*closed.borrow());
+    }
+    #[tokio::test]
+    async fn closed_relay_queues_nothing_and_drops_the_tunnel() {
+        let state = state();
+        let (outgoing, mut sent) = mpsc::channel(1);
+        let (close, closed) = watch::channel(false);
+        let generation = Uuid::new_v4();
+        state.inner.lock().unwrap().device = Some(Device {
+            generation,
+            outgoing,
+            close,
+        });
+        state.close();
+        let response = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/mcp")
+                    .header("authorization", format!("Bearer {}", "a".repeat(64)))
+                    .header("content-type", "application/json")
+                    .header("mcp-protocol-version", PROTOCOL_VERSION)
+                    .body(Body::from(
+                        r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let body: Value =
+            serde_json::from_slice(&to_bytes(response.into_body(), 1024).await.unwrap()).unwrap();
+        assert_eq!(body["id"], 3);
+        assert!(sent.try_recv().is_err(), "nothing reaches the device");
+        let (reply, response) = oneshot::channel();
+        state.inner.lock().unwrap().pending = Some(Pending {
+            generation,
+            internal_id: "late".into(),
+            original_id: json!(4),
+            reply,
+        });
+        assert!(!state.is_idle());
+        state.disconnect_device();
+        assert!(state.is_idle());
+        assert!(state.inner.lock().unwrap().device.is_none());
+        assert!(*closed.borrow());
+        assert!(
+            response.await.is_err(),
+            "the waiter learns the outcome is unknown"
+        );
     }
     #[test]
     fn old_disconnect_does_not_remove_new_connection() {

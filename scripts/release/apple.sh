@@ -3,9 +3,11 @@
 #   mode              prints "apple" when every APPLE_* variable is set, "none" when all are
 #                     empty (cosign fallback); fails on a partial set so a missing secret never
 #                     silently downgrades signing. Reports variable NAMES only, never values.
-#   sign BINARY       hardened-runtime codesign from a throwaway keychain
+#   sign BINARY       hardened-runtime codesign (identifier com.devsolux.flipper) from a
+#                     throwaway keychain
 #   notarize ARCHIVE  notarytool submit --wait with an App Store Connect API key
 set -euo pipefail
+IDENTIFIER="com.devsolux.flipper"
 REQUIRED=(APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY
   APPLE_API_KEY_ID APPLE_API_ISSUER_ID APPLE_API_KEY_P8_BASE64)
 WORK="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/flipper-mcp-apple.XXXXXX")"
@@ -42,7 +44,7 @@ sign() {
     -T /usr/bin/codesign >/dev/null
   security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$KEYCHAIN" >/dev/null
   codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" \
-    --sign "$APPLE_SIGNING_IDENTITY" "$1"
+    --identifier "$IDENTIFIER" --sign "$APPLE_SIGNING_IDENTITY" "$1"
   codesign --verify --strict --verbose=2 "$1"
 }
 

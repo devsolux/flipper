@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Locked release build of the relay for one target; prints the executable path that Cargo reports
-# (no assumptions about target/ layout).
+# (no assumptions about target/ layout). FEATURES (optional, comma-separated) selects relay cargo
+# features, for example `tray` for the desktop build.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-(( $# == 1 )) || { echo "Usage: $0 TARGET_TRIPLE" >&2; exit 2; }
+(( $# == 1 )) || { echo "Usage: [FEATURES=tray] $0 TARGET_TRIPLE" >&2; exit 2; }
 : "${RUST_TOOLCHAIN:?Set RUST_TOOLCHAIN (for example 1.100.1)}"
+features=()
+if [[ -n "${FEATURES:-}" ]]; then
+  [[ "$FEATURES" =~ ^[a-z0-9_-]+(,[a-z0-9_-]+)*$ ]] || { echo "Invalid FEATURES: $FEATURES" >&2; exit 2; }
+  features=(--features "$FEATURES")
+fi
 cd "$ROOT"
 cargo "+$RUST_TOOLCHAIN" build --release --locked --package flipper-mcp-relay --bin flipper-mcp-relay \
-  --target "$1" --message-format=json-render-diagnostics |
+  --target "$1" "${features[@]}" --message-format=json-render-diagnostics |
   python3 -c 'import json, sys
 paths = [m["executable"] for m in map(json.loads, sys.stdin)
          if m.get("reason") == "compiler-artifact" and m.get("executable")

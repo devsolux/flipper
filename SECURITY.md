@@ -6,7 +6,7 @@ This source baseline is for explicitly authorized hardware on a controlled netwo
 
 The board listens on plaintext HTTP. A bearer token does **not** encrypt traffic: another party able to observe that LAN may recover the token and commands. Do not expose port 8080 to the Internet or use an untrusted WLAN. Remote clients require HTTPS through a correctly configured TLS reverse proxy; the board connects to `wss://.../tunnel` with certificate/hostname verification. SNTP is initialized for TLS time validation. End-to-end certificate and reconnect behavior must still be tested on the actual firmware.
 
-The relay defaults to loopback. Non-loopback binding requires explicit `FLIPPER_MCP_ALLOW_NETWORK_BIND=true` and still requires network isolation/TLS. There is no automatic proxy, ACME setup or cloud deployment. Provision a different relay client token from the device token. The board's `api_token` is also its tunnel device token in this revision: local token holders are therefore trusted at the device-authentication boundary as well.
+The relay defaults to loopback. Non-loopback binding requires explicit `FLIPPER_MCP_ALLOW_NETWORK_BIND=true` and still requires network isolation/TLS. There is no automatic proxy, ACME setup or cloud deployment. Provision a different relay client token from the device token. A relay settings file (`--env-file`) must be private to its owner (`chmod 600`); the relay refuses group- or world-readable files, and its errors name keys and line numbers, never values. The board's `api_token` is also its tunnel device token in this revision: local token holders are therefore trusted at the device-authentication boundary as well.
 
 ## Implemented controls
 

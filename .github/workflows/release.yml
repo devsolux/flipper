@@ -1,9 +1,10 @@
-# Release-only workflow (local-first CI: tests and scans run via `make ci` / `make security`).
+# Flipper MCP release workflow (local-first CI: tests and scans run via `make ci` / `make security`).
 # Runs on version tags or by hand; never on branch pushes, pull requests or schedules.
-# Builds static relay binaries, signs them, and leaves a DRAFT release that a maintainer reviews
-# and publishes manually. Signing: Apple Developer ID + notarization for macOS when all APPLE_*
-# secrets are set; otherwise (and for Linux) Sigstore cosign keyless. Firmware/FAP are not built.
-name: Release artifacts
+# Builds the relay (static musl Linux binaries; macOS with the desktop tray), signs it, and leaves
+# a DRAFT release that a maintainer reviews and publishes manually. Signing: Apple Developer ID +
+# notarization for macOS when all APPLE_* secrets are set; otherwise (and for Linux) Sigstore
+# cosign keyless. Firmware and the FAP are not built. Linux jobs run on Ubuntu 24.04 LTS.
+name: Release
 
 on:
   push:
@@ -28,7 +29,7 @@ env:
 jobs:
   plan:
     name: Check version
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -55,9 +56,9 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-musl
-            os: ubuntu-26.04
+            os: ubuntu-24.04
           - target: aarch64-unknown-linux-musl
-            os: ubuntu-26.04-arm
+            os: ubuntu-24.04-arm
     env:
       TARGET: ${{ matrix.target }}
       VERSION: ${{ needs.plan.outputs.version }}
@@ -96,6 +97,7 @@ jobs:
     env:
       TARGET: aarch64-apple-darwin
       VERSION: ${{ needs.plan.outputs.version }}
+      FEATURES: tray # menu-bar tray (`--tray`); the Linux server binaries stay headless
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,7 +165,7 @@ jobs:
   sign:
     name: Checksums and cosign
     needs: [plan, build-linux, build-macos]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -193,7 +195,7 @@ jobs:
     name: Draft GitHub release
     needs: [plan, sign]
     if: github.ref_type == 'tag'
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write # create/refresh the DRAFT release only; publishing stays manual

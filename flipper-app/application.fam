@@ -9,6 +9,6 @@ App(
     fap_category="Tools",
     # Source release is 1.0.0; the FAP binary format stores major/minor only.
     fap_version="1.0.0",
-    fap_description="Flipper MCP 1.0.0 companion with local provisioning and correlated UART.",
+    fap_description="Flipper MCP companion with local provisioning and correlated UART.",
     fap_libs=["ble_profile"],
 )

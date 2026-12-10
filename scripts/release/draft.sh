@@ -13,6 +13,9 @@ trap 'rm -f -- "$notes"' EXIT
 {
   echo "Flipper MCP relay $VERSION. **Draft:** review the assets, then publish manually."
   echo
+  echo "- Linux (x86_64, aarch64): static, headless \`flipper-mcp-relay\`."
+  echo "- macOS (Apple silicon): the same relay plus a menu-bar tray (\`--tray\`: status, Restart, Quit)."
+  echo
   echo "Firmware and the Flipper companion app are not part of this release; see VALIDATION.md for hardware gates."
   echo
   echo "## Verify"

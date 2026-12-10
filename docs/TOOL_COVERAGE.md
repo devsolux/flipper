@@ -1,4 +1,4 @@
-# Complete tool coverage — 1.0.0
+# Complete tool coverage
 
 This is an inventory and implementation-status matrix, **not a claim of complete hardware support**. Every entry has `hardware_verified=false`. Runtime tools are the fixed source registry filtered by local policy, plus an optional successful Marauder protocol probe.
 

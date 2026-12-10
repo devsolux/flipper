@@ -1,4 +1,4 @@
-# Validation record — Flipper MCP 1.0.0
+# Validation record — Flipper MCP
 
 Preparation date: **2026-10-21**. The source archive was modified locally; no board was flashed, no physical tool was executed, no repository was committed/pushed, and no service was deployed or published.
 
@@ -62,7 +62,7 @@ ESP Xtensa builds (which need the `esp` 1.100 toolchain), FAP SDK builds and har
 
 ## Release workflow — 2026-12-04
 
-`.github/workflows/release-artifacts.yml` was added: tag/`workflow_dispatch` only, signing, draft release. Actions are pinned to the commit SHAs of their latest releases: checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2, cosign-installer v4.1.4 with cosign v3.1.6. Runners are `ubuntu-26.04`, `ubuntu-26.04-arm` and `macos-26`.
+`.github/workflows/release.yml` was added: tag/`workflow_dispatch` only, signing, draft release. Actions are pinned to the commit SHAs of their latest releases: checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2, cosign-installer v4.1.4 with cosign v3.1.6. Runners are `ubuntu-26.04`, `ubuntu-26.04-arm` and `macos-26`.
 
 | Check | Outcome |
 |---|---|
@@ -73,6 +73,20 @@ ESP Xtensa builds (which need the `esp` 1.100 toolchain), FAP SDK builds and har
 | `make ci`, `make security`, all pre-commit hooks | **PASS** |
 
 **Not run:** the workflow on GitHub, the Linux musl builds (`tar --sort` needs GNU tar, so Linux packaging only runs on the runners), real Apple codesigning or notarization (no certificate here), and real Sigstore signing. The first tagged run is the first end-to-end test.
+
+## Identity, tray and release update — 2026-12-11
+
+Changes: product name `Flipper MCP`, identifier `com.devsolux.flipper`, project icon `assets/flipper.png`, the relay lifecycle service and optional desktop tray (Restart, Quit), `--env-file`, `make clean`/`make clean-all`, and Ubuntu 24.04 LTS release runners (`ubuntu-24.04`, `ubuntu-24.04-arm`; `macos-26` unchanged). Release actions were re-checked against their latest releases (checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2, cosign-installer v4.1.4, cosign v3.1.6): already current. The actionlint label override is gone because actionlint 1.7.12 knows every label used.
+
+| Check | Outcome |
+|---|---|
+| `make ci` (macOS, Rust 1.100.1) | **PASS**: 13/13 structural checks; 7,237 codec assertions; 27/27 Rust tests by default and 12/12 relay tests with `tray` (29 distinct); Clippy `-D warnings` clean with and without `tray`; release relay build |
+| `make security` | **PASS**: no leaks; trivy 0 HIGH/CRITICAL in `Cargo.lock` and `uv.lock`; actionlint and zizmor (`auditor`) report no findings |
+| `cargo audit` | **PASS** after a lockfile-only fix: serde_json 1.0.154 → 1.0.157 (RUSTSEC-2026-0649, -0650, -0659; -0650 is a stack overflow on untrusted `Value` input, which the relay parses) and the yanked serde 1.0.229 → 1.0.230. Four informational "unmaintained" warnings remain: `chrono` (ESP build tooling) and `zbus_names`/`zvariant`/`zvariant_derive` (Linux tray backend only) |
+| Headless relay, release build, dummy tokens | **PASS**: a group-readable settings file is refused; `/health` answers; `SIGHUP` restarts on the same port; a `SIGHUP` with invalid settings is refused and the relay keeps serving; `SIGTERM` exits 0 after a graceful stop |
+| Tray relay (`--tray`), release build, macOS | **PASS**: starts as a menu-bar app and serves `/health`; `SIGHUP` restarts; `SIGINT` quits gracefully and exits 0. The menu items use the same command channel; they were **not** clicked in this session |
+
+**Not run:** the Linux tray build (the Linux Rust target is not installed here) and Windows; a tray session on a Linux desktop; the workflow on GitHub, including the Ubuntu 24.04 musl builds; real Apple signing with `--identifier com.devsolux.flipper`.
 
 ## Tests present but not executed
 

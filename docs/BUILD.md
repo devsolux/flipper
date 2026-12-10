@@ -45,21 +45,24 @@ GitHub Actions runs no CI, tests or scans for this repository; there are no `sch
 
 | Command | Runs |
 |---|---|
-| `make ci` | `cargo +stable fmt --all -- --check`, `./scripts/test.sh`, `./scripts/build-relay.sh` |
+| `make ci` | `cargo +stable fmt --all -- --check`, `make py-lint`, `./scripts/test.sh` (including relay tests and Clippy with the `tray` feature), `./scripts/build-relay.sh` |
 | `make security` | `gitleaks git --redact` over git history, `trivy fs` failing on HIGH/CRITICAL, `actionlint` + `zizmor --persona auditor` (online audits with a `gh` token) on the release workflow |
 | `make audit` | `make security`, `cargo audit` (needs `Cargo.lock`), full-severity `trivy fs` report |
 | `make hooks-install` | `pre-commit` hooks from `.pre-commit-config.yaml`: gitleaks on staged changes, rustfmt, shellcheck and `make test-static` before each commit; `make ci` and `make security` before each push |
-| `make audit-schedule` | optional per-user launchd agent running `make audit` weekly; `make audit-unschedule` removes it |
+| `make audit-schedule` | optional per-user launchd agent `com.devsolux.flipper.audit` running `make audit` weekly; `make audit-unschedule` removes it |
+| `make tray` | runs the relay with its desktop tray from `RELAY_ENV` (default `config/relay.env`); see [Optional relay](#optional-relay) |
+| `make clean` | removes `target/`, `dist/`, `flipper-app/dist/` and tool caches (`.ruff_cache`, `.mypy_cache`, `__pycache__`) |
+| `make clean-all` | `make clean`, plus `.venv`, ESP-IDF installs (`.embuild`), local Flipper SDK installs (`.ufbt`) and generated `sdkconfig` files; keeps lock files, local configuration, git hooks and the audit agent |
 
 The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit`) are installed separately; no target installs them. On Homebrew, keg-only `rustup` proxies are put first on `PATH` so that `cargo +stable` works even when a Homebrew `rust` formula is installed. None of these targets flashes, publishes, deploys, commits or pushes.
 
 ## Releases
 
-[`.github/workflows/release-artifacts.yml`](../.github/workflows/release-artifacts.yml) is the only workflow. It runs on a `v*` tag push or a manual `workflow_dispatch`, never on branch pushes, pull requests or schedules, and only after `make ci && make security` have passed locally (the pre-push hook runs both).
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) is the only workflow. It runs on a `v*` tag push or a manual `workflow_dispatch`, never on branch pushes, pull requests or schedules, and only after `make ci && make security` have passed locally (the pre-push hook runs both).
 
 1. **Check version:** the tag must equal `v` + `[workspace.package].version`.
-2. **Build:** locked release builds of the relay with Rust 1.100.1: static `x86_64-unknown-linux-musl` (`ubuntu-26.04`), `aarch64-unknown-linux-musl` (`ubuntu-26.04-arm`) and `aarch64-apple-darwin` (`macos-26`). Firmware and the FAP are not built or released (see the release checks below).
-3. **Sign the macOS build** in the `apple-signing` environment. If all six secrets below are set, the binary is codesigned with a Developer ID certificate (hardened runtime) and the zip is notarized. If all are empty, it falls back to cosign. A partial set fails the run.
+2. **Build:** locked release builds of the relay with Rust 1.100.1: static, headless `x86_64-unknown-linux-musl` (`ubuntu-24.04`) and `aarch64-unknown-linux-musl` (`ubuntu-24.04-arm`), and `aarch64-apple-darwin` with the desktop tray (`FEATURES=tray`, `macos-26`). Firmware and the FAP are not built or released (see the release checks below).
+3. **Sign the macOS build** in the `apple-signing` environment. If all six secrets below are set, the binary is codesigned with a Developer ID certificate (hardened runtime, identifier `com.devsolux.flipper`) and the zip is notarized. If all are empty, it falls back to cosign. A partial set fails the run.
 4. **Checksums and cosign:** `SHA256SUMS` covers every archive. Sigstore cosign (keyless, GitHub OIDC; installed by `sigstore/cosign-installer`) signs `SHA256SUMS` and every archive without an Apple signature, writing `<file>.sigstore.json` bundles.
 5. **Draft release:** tag runs create or refresh a **draft** GitHub release with verification instructions. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
 
@@ -75,13 +78,13 @@ Verify a download with `sha256sum --check --ignore-missing SHA256SUMS`, then:
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity "https://github.com/OWNER/REPO/.github/workflows/release-artifacts.yml@refs/tags/vX.Y.Z" \
+  --certificate-identity "https://github.com/OWNER/REPO/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 ```
 
 Keyless signatures are recorded in Sigstore's **public** Rekor transparency log, and the signing certificate names the repository and workflow. For a private repository that makes the repository name and tag public.
 
-Actions are pinned to full commit SHAs of their latest releases, and the runner labels are the newest generally available images. To update, resolve each release tag to its commit (dereferencing annotated tags), then run `make workflow-lint`: actionlint, plus zizmor's `auditor` persona with online audits when `gh` is signed in. The release scripts in `scripts/release/` can be run locally.
+Actions are pinned to full commit SHAs of their latest releases. Linux jobs run on Ubuntu 24.04 LTS (`ubuntu-24.04`, `ubuntu-24.04-arm`) and the macOS job on `macos-26`; the structural check rejects other Ubuntu labels. To update, resolve each release tag to its commit (dereferencing annotated tags), then run `make workflow-lint`: actionlint, plus zizmor's `auditor` persona with online audits when `gh` is signed in. The release scripts in `scripts/release/` can be run locally.
 
 ## Provisioning
 
@@ -102,6 +105,18 @@ This command writes the board; do not run it without confirming the target. No f
 ## Optional relay
 
 `config/relay.env.example` lists the required variables. The device ID must equal the board's configured `device_name`. `FLIPPER_MCP_DEVICE_TOKEN` must equal the board's `api_token`; generate a **different** `FLIPPER_MCP_CLIENT_TOKEN` for remote MCP clients.
+
+Run it with the settings in the process environment, or keep them in a private file and pass `--env-file PATH`. The file uses the literal `KEY=VALUE` format of the example (no quoting or expansion), must not be readable by group or others (`chmod 600`), and is the only settings source when given. Errors name keys and line numbers, never values.
+
+```bash
+cp config/relay.env.example config/relay.env && chmod 600 config/relay.env
+make tray                                            # desktop tray: status, Restart, Quit
+target/release/flipper-mcp-relay --env-file config/relay.env   # headless server
+```
+
+Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the settings before it touches the running relay; invalid settings keep the current relay. If the new address cannot be bound once the old relay stopped, the tray shows the error and a headless relay exits non-zero. Quit (the tray item, `SIGINT` or `SIGTERM`) refuses new requests and device sessions, lets the admitted request finish (bounded by its 45-second timeout), then closes the tunnel. Neither action cancels early or retries.
+
+The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static musl release binaries, leave the feature off.
 
 Bind the relay to loopback behind a TLS reverse proxy. The board URL is `wss://YOUR_RELAY_HOST/tunnel`; client requests use `https://YOUR_RELAY_HOST/mcp`. Forward WebSocket Upgrade headers and disable proxy request buffering/timeouts that would invalidate the bounded request lifecycle. Do not enable wildcard CORS or log Authorization headers. Keep HTTP and WSS on the same authenticated relay instance. There is no multi-device load-balancing or session replication protocol in 1.0.0.
 

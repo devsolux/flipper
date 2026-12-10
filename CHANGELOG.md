@@ -1,43 +1,46 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — unreleased
+
+Flipper MCP's first release: a fresh, breaking source baseline with no legacy migration or compatibility aliases. No tag has been cut yet.
+
+### Added
+
+- Desktop tray for the relay (cargo feature `tray`, `--tray`): a status line, **Restart** and **Quit**, using `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. It is a menu-bar item without a Dock icon on macOS and uses the pure-Rust StatusNotifierItem backend on Linux (no GTK). `make tray` runs it.
+- Relay lifecycle (`relay/src/service.rs`), shared by the tray and the headless server. Restart (tray, or `SIGHUP`) re-reads settings and validates them before stopping the running relay, so invalid settings keep it running. Stop (tray, `SIGINT`, `SIGTERM`) refuses new requests and device sessions, lets the admitted request finish, then closes the tunnel; nothing is cancelled early or retried.
+- `--env-file PATH`: relay settings from a private (`chmod 600`) `KEY=VALUE` file, re-read on every restart. Errors name keys and line numbers, never values. Also `--help` and `--version`.
+- `make clean` (release archives, build output, tool caches) and `make clean-all` (plus `.venv`, ESP-IDF `.embuild`, local `.ufbt` and generated `sdkconfig`). Neither touches lock files, local configuration, git hooks or the audit agent.
+- Product identity: name `Flipper MCP`, identifier `com.devsolux.flipper` (relay `APP_ID`, macOS codesign identifier, launchd audit label `com.devsolux.flipper.audit`) and the project icon `assets/flipper.png`, all enforced by the structural check.
+- Release workflow `.github/workflows/release.yml` (tag/`workflow_dispatch` only). It builds locked static musl relay binaries for x86_64/aarch64 Linux on Ubuntu 24.04 LTS (`ubuntu-24.04`, `ubuntu-24.04-arm`) and an aarch64 macOS binary with the tray on `macos-26`. The macOS build is codesigned and notarized when the `APPLE_*` secrets are set; otherwise it falls back to Sigstore cosign keyless (`sigstore/cosign-installer`). The workflow writes cosign-signed `SHA256SUMS` and creates a draft release. Actions are SHA-pinned to their latest releases; actionlint and zizmor (`auditor` persona, online audits) are clean.
+- Local-first CI: `make ci`, `make security`, `make audit`, `pre-commit`/`pre-push` hooks and an optional launchd weekly audit. GitHub Actions runs no tests or scans.
+- An optional, separate-MCU Marauder `protocolinfo` adapter and an explicit complete inventory of 62 upstream commands, 61 of them still unimplemented.
+- The `dependency-and-runtime-standards` agent skill and its `AGENTS.md` summary.
 
 ### Changed
 
-- CI is local-first: removed the GitHub Actions source-check workflow and added `make ci`, `make security`, `make audit`, `pre-commit`/`pre-push` hooks and an optional launchd weekly audit. The structural check now rejects CI-only workflows, Dependabot and non-release workflow triggers.
-- Applied `cargo fmt --all` to the workspace (formatting only).
-- Rust baseline: stable 1.100.1+, edition 2024, `rust-version = "1.100"`, resolver 3, workspace cargo lint `unused_dependencies`; strict Clippy (`-D warnings`, all targets) in `scripts/test.sh`. Version constraints normalized (`subtle = "2"`).
-- Upgraded axum 0.7 → 0.8, esp-idf-svc 0.51 → 0.54 (esp-idf-hal 0.48, esp-idf-sys 0.39) and embuild 0.32 → 0.33, and migrated the call sites. Removed the unused direct `esp-idf-hal` dependency, made `log` an ESP-only dependency, and adopted `str::trim_prefix`.
-- Python helpers: 3.12+ baseline, `pyproject.toml` with ruff and strict mypy via uv (`make py-lint`, part of `make ci` and the pre-commit hook), type annotations, and `Path.walk` pruning of generated trees in the structural checks.
-- Added the `dependency-and-runtime-standards` agent skill and an `AGENTS.md` summary of it.
-- Release workflow `.github/workflows/release-artifacts.yml` (tag/`workflow_dispatch` only). It builds locked static musl relay binaries for x86_64/aarch64 Linux and an aarch64 macOS binary on the newest runner images. It codesigns and notarizes the macOS build when the `APPLE_*` secrets are set, otherwise falls back to Sigstore cosign keyless (`sigstore/cosign-installer`). It writes cosign-signed `SHA256SUMS` and creates a draft release. Actions are SHA-pinned to their latest releases; actionlint and zizmor (`auditor` persona, online audits) are clean.
-- The structural check now allows only job-scoped `contents`/`id-token` write permissions and requires SHA-pinned actions, a concurrency group and draft-only releases. It still rejects CI triggers, Dependabot and cloud publishing.
-
-### Fixed
-
-- Edition 2024 tail-expression drop order: the relay's `proxy` now borrows the reply receiver so `PendingGuard` quarantines a timed-out tunnel before the channel closes.
-
-- `firmware/src/modules/builtin/subghz.rs` did not parse: the removed `subghz_tx_from_file` definition had left three lines behind. Host Rust tests now compile and pass.
-
-## 1.0.0 — 2026-10-21
-
-Fresh, breaking source baseline; no legacy migration or compatibility aliases.
-
-### Changed
-
-- Centralized workspace version 1.0.0 and aligned companion metadata/handshake.
+- Centralized workspace version 1.0.0 and aligned companion metadata and handshake. Titles say "Flipper MCP" without a version suffix.
 - Preserved the native ESP32-S2 server, native Flipper companion, and optional single-device relay architecture.
 - Made authentication, local tool permissions, argument/path validation and runtime stop authority deterministic and fail-closed.
 - Reworked the custom UART framing to include positive correlation IDs, strict percent encoding, partial-line preservation, overflow rejection and timeout quarantine.
 - Rebuilt relay request ownership around one in-flight request, unique internal IDs, per-connection generations, cancellation guards and bounded I/O.
-- Made configuration complete, atomic and locally provisioned; runtime changes require reboot before service resumes.
-- Tightened file, GPIO, BLE and RF operation validation; removed false-success saved-file Sub-GHz transmit from the catalog.
-- Added an optional, separate-MCU Marauder `protocolinfo` adapter and an explicit complete inventory of 62 upstream commands, with 61 still unimplemented.
+- Made configuration complete, atomic and locally provisioned; runtime changes require a reboot before service resumes.
+- Tightened file, GPIO, BLE and RF operation validation; removed the false-success saved-file Sub-GHz transmit from the catalog.
+- Rust baseline: stable 1.100.1+, edition 2024, `rust-version = "1.100"`, resolver 3, workspace cargo lint `unused_dependencies`; strict Clippy (`-D warnings`, all targets, with and without `tray`) in `scripts/test.sh`.
+- Dependencies: axum 0.8, esp-idf-svc 0.54 (esp-idf-hal 0.48, esp-idf-sys 0.39), embuild 0.33; `log` is ESP-only and `str::trim_prefix` is used. The tray adds `tray-icon` 0.28, `winit` 0.30 and `png` 0.18, all optional.
+- Python helpers: 3.12+ baseline, `pyproject.toml` with ruff and strict mypy via uv (`make py-lint`).
+- The structural check allows only job-scoped `contents`/`id-token` write permissions and requires SHA-pinned actions, a concurrency group, draft-only releases and Ubuntu 24.04 runner labels. It rejects CI triggers, Dependabot and cloud publishing.
 
 ### Removed
 
-C2 workspaces and radio command bridge, four misleading building-management wrappers, spoofed device identities, fake process listing, arbitrary command/pseudo-C registration, dynamic tool discovery/templates, legacy SSE, stale AP/RPC documentation, unmaintained infrastructure templates, automatic publishing and remote installation/deployment scripts.
+C2 workspaces and radio command bridge, four misleading building-management wrappers, spoofed device identities, fake process listing, arbitrary command/pseudo-C registration, dynamic tool discovery/templates, legacy SSE, stale AP/RPC documentation, unmaintained infrastructure templates, automatic publishing and remote installation/deployment scripts, and the actionlint runner-label override (no longer needed on Ubuntu 24.04).
+
+### Fixed
+
+- Edition 2024 tail-expression drop order: the relay's `proxy` borrows the reply receiver so `PendingGuard` quarantines a timed-out tunnel before the channel closes.
+- Lockfile security: serde_json 1.0.154 → 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and the yanked serde 1.0.229 → 1.0.230.
+- `firmware/src/modules/builtin/subghz.rs` did not parse: the removed `subghz_tx_from_file` definition had left three lines behind.
+- The relay stopped only on Ctrl-C and never closed the device tunnel itself; the WebSocket task simply died with the process. It now also stops on `SIGTERM` and closes the tunnel explicitly once the admitted request has finished.
 
 ### Verification
 
-Added native C production-codec tests, Rust core/relay regression tests, structural consistency checks, and non-deploying CI. Only the structural/shell/Python checks and native C sanitizer tests were executed during preparation. Rust/ESP/FAP builds and physical-device tests remain release blockers; see `VALIDATION.md`.
+Native C production-codec tests, Rust core/relay/tray regression tests, structural consistency checks and the local CI/security gates. ESP-IDF/Xtensa builds, FAP SDK builds and physical-device tests remain release blockers; see `VALIDATION.md`.

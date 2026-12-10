@@ -63,8 +63,9 @@ Node 24 APIs (`fetch`, `fs.rm`, `fs.glob`, `--env-file`, `node:test`) over packa
   `gh api repos/OWNER/REPO/git/ref/tags/TAG`, dereferencing annotated tags through `git/tags/SHA`.
 - Prefer runner-provided tools over third-party actions (rustup, `gh`, `codesign`, `xcrun`).
   Pin tool versions too (`RUST_TOOLCHAIN`, `cosign-release`).
-- Use the newest GA runner labels from `actions/runner-images`. Declare labels actionlint does
-  not know yet in `.github/actionlint.yaml`, and remove them once it does.
+- Linux jobs run on Ubuntu 24.04 LTS (`ubuntu-24.04`, `ubuntu-24.04-arm`); the structural check
+  rejects other Ubuntu labels. If a label is ever newer than actionlint knows, declare it in
+  `.github/actionlint.yaml` and remove it once actionlint does.
 - Keep logic in `scripts/release/*.sh` (shellcheck-able, runnable locally); pass `${{ }}` values
   via `env:` and never interpolate them into `run:`.
 - Keep `permissions: contents: read` at the top. Grant write scopes per job, only `contents`

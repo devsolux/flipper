@@ -1,4 +1,4 @@
-# Flipper MCP 1.0.0 — implementation report
+# Flipper MCP — implementation report
 
 The native ESP32-S2 Rust server, matching native Flipper FAP, and optional single-device Rust relay are retained. Version declarations now use **1.0.0**. Legacy aliases, dynamic execution surfaces, misleading functionality, unused workspaces and deployment scaffolding are removed rather than migrated.
 
@@ -14,10 +14,11 @@ The native ESP32-S2 Rust server, matching native Flipper FAP, and optional singl
 | UART | `firmware/src/uart/`, `flipper-app/wire_codec.h` | Correlation IDs, bounded frames, percent encoding, partial-line preservation, stale-reply handling and timeout quarantine |
 | Native companion | `flipper-app/flipper_mcp.c` | Matching protocol, local SD provisioning, checked bounded text storage, GPIO read without mode mutation, bounded native operations and ordered teardown |
 | Settings | `firmware/src/config/`, `config/config.example.txt` | Complete seven-field provisioning; candidate validation before single-record persistence; runtime changes disable service until reboot |
-| Relay | `relay/src/lib.rs`, `relay/src/main.rs` | Distinct remote-client/device credentials, loopback default, single-flight ownership, per-connection generations, unique correlation and cancellation cleanup |
+| Relay | `relay/src/lib.rs`, `relay/src/service.rs`, `relay/src/main.rs` | Distinct remote-client/device credentials, loopback default, single-flight ownership, per-connection generations, unique correlation and cancellation cleanup; private settings file, graceful stop and validated restart |
+| Desktop tray | `relay/src/tray.rs`, `assets/flipper.png` | Optional `tray` feature: status line, Restart and Quit, project icon, identifier `com.devsolux.flipper`; headless server builds are unchanged |
 | Embedded networking | `firmware/src/tunnel/`, `firmware/src/wifi/`, SDK/Cargo configuration | Truthful identity, verified-WSS configuration, SDK-managed heartbeat, station-only WiFi, managed-component metadata |
 | Marauder | `firmware/src/marauder.rs`, `config/capabilities.json` | Optional second-MCU protocol probe with no raw-command fallback; full inventory and explicit gaps |
-| Tests and tooling | `tests/`, `firmware/tests/`, relay unit tests, `scripts/`, CI | Native codec sanitizer tests, 21 Rust regression tests, 12 structural checks, non-publishing CI and explicit build/flash separation |
+| Tests and tooling | `tests/`, `firmware/tests/`, relay unit tests, `scripts/`, `Makefile` | Native codec sanitizer tests, 29 Rust regression tests (27 without the `tray` feature), 13 structural checks, local-first CI, `make clean`/`make clean-all` and explicit build/flash separation |
 | Documentation | `README.md`, `AGENTS.md`, `SECURITY.md`, `docs/` | Replaced stale architecture/setup claims with actual responsibility boundaries, contracts, constraints and release gates |
 
 ## Corrected findings from the earlier inventory
@@ -38,7 +39,7 @@ See [the per-file change list](docs/CHANGED_FILES.md) for the archive comparison
 
 ## Verification and limitations
 
-See [VALIDATION.md](VALIDATION.md) for the exact executed checks. Host structural/shell/Python checks and C production-codec sanitizer tests were run. Rust host tests, Clippy, rustfmt, ESP32 builds, FAP SDK builds, dependency resolution and physical-device tests were **not** run because the required toolchains/SDKs were unavailable.
+See [VALIDATION.md](VALIDATION.md) for the exact executed checks. Host structural/shell/Python checks, C production-codec sanitizer tests, Rust host tests, Clippy and rustfmt run in `make ci`. ESP32 builds, FAP SDK builds and physical-device tests were **not** run because the required toolchains/SDKs were unavailable.
 
 Important release blockers remain: generate/review dependency locks; compile against a pinned Flipper SDK; build both ESP feature variants; test actual WiFi/TLS/WebSocket recovery and native SDK behavior; measure resource/partition limits; and validate each enabled tool on authorized hardware. The SDK WebSocket destructor's failure behavior and fragmented-message handling need explicit embedded fault-injection tests.
 

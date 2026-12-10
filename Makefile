@@ -1,4 +1,7 @@
-VERSION ?= 1.0.0
+# Flipper MCP. Version truth is [workspace.package].version in Cargo.toml.
+APP_NAME ?= Flipper MCP
+APP_ID   ?= com.devsolux.flipper
+VERSION  ?= 1.0.0
 
 # -----------------------------------------------------------------------------
 # GitHub — CLI auth, local repo init, gh repo create, push (override as needed)
@@ -243,9 +246,9 @@ hooks-check:
 	pre-commit run --all-files
 
 # Optional weekly `make audit` via a per-user launchd agent (never GitHub `schedule`).
-AUDIT_LABEL ?= local.flipper-mcp.audit
+AUDIT_LABEL ?= $(APP_ID).audit
 AUDIT_PLIST := $(HOME)/Library/LaunchAgents/$(AUDIT_LABEL).plist
-AUDIT_LOG   ?= $(HOME)/Library/Logs/flipper-mcp-audit.log
+AUDIT_LOG   ?= $(HOME)/Library/Logs/$(AUDIT_LABEL).log
 
 audit-schedule:
 	@mkdir -p "$(dir $(AUDIT_PLIST))" "$(dir $(AUDIT_LOG))"
@@ -260,3 +263,35 @@ audit-schedule:
 audit-unschedule:
 	-launchctl bootout gui/$$(id -u) "$(AUDIT_PLIST)"
 	rm -f "$(AUDIT_PLIST)"
+
+# -----------------------------------------------------------------------------
+# Desktop tray and cleanup
+#   make tray       run the relay with its desktop tray (status, Restart, Quit);
+#                   settings come from RELAY_ENV (copy config/relay.env.example, chmod 600)
+#   make clean      remove local release archives, build output and tool caches
+#   make clean-all  clean, plus everything installs created inside the repository:
+#                   .venv (uv), ESP-IDF (.embuild), Flipper SDK (.ufbt), generated sdkconfig
+# Neither clean target touches lock files, config/config.txt, config/relay.env, git hooks
+# or the launchd audit agent (make audit-unschedule removes that).
+# -----------------------------------------------------------------------------
+
+RELAY_ENV ?= config/relay.env
+
+.PHONY: tray clean clean-all
+
+tray:
+	@test -f "$(RELAY_ENV)" || { echo "error: $(RELAY_ENV) not found; copy config/relay.env.example, fill it in and chmod 600"; exit 1; }
+	$(CARGO) +stable run --release --locked --package flipper-mcp-relay --features tray -- \
+		--tray --env-file "$(RELAY_ENV)"
+
+clean:
+	rm -rf target dist flipper-app/dist .ruff_cache .mypy_cache .pytest_cache
+	find . \( -path ./.git -o -path ./.venv \) -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
+	find . \( -path ./.git -o -path ./.venv \) -prune -o -type f -name .DS_Store -exec rm -f {} +
+	@echo "Removed build output, release archives and caches."
+
+clean-all: clean
+	rm -rf .venv .embuild firmware/.embuild .ufbt flipper-app/.ufbt \
+		firmware/sdkconfig firmware/sdkconfig.old
+	@echo "Removed installed toolchains and environments. Kept lock files, local configuration,"
+	@echo "git hooks and the audit agent. Reinstall with: uv sync, ./scripts/build.sh, ufbt."

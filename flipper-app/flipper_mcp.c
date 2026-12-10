@@ -1,4 +1,4 @@
-/** Flipper MCP 1.0.0 companion. Local SD provisioning, correlated UART execution.
+/** Flipper MCP companion. Local SD provisioning, correlated UART execution.
  * This is a native SDK adapter, not a stock Flipper CLI bridge.
  * Flash together with the matching ESP firmware. See docs/PROTOCOL.md.
  */
