@@ -94,6 +94,17 @@ Release run 48762642050 (tag `v1.0.0`) built all three relays on GitHub: `x86_64
 
 Fix: `scripts/release/sign.sh` retries each signature up to four times with linear backoff and removes any partial bundle between attempts. This was tested locally with a failing `cosign` stand-in: two failures per file all recovered on the third attempt, a permanent failure exits non-zero after four attempts with no bundle left behind, and invalid tuning values are rejected. `v1.0.0` was moved to the commit with the fix before any release existed, and the workflow was run again.
 
+Run 48763443593 (`v1.0.0` at `3edc680`) **succeeded** and created the draft release "Flipper MCP 1.0.0" with eight assets. Rekor was still failing intermittently: the x86_64 archive and `SHA256SUMS` each needed all four attempts. If that recurs, raise `SIGN_ATTEMPTS` within the job's 15-minute limit. The downloaded assets were verified locally:
+
+| Check | Outcome |
+|---|---|
+| `shasum -a 256 -c SHA256SUMS` | **PASS** for all three archives |
+| `cosign verify-blob`, identity `https://github.com/devsolux/flipper/.github/workflows/release.yml@refs/tags/v1.0.0`, GitHub OIDC issuer | **PASS** for `SHA256SUMS` and all three archives |
+| Archive contents | Each holds `flipper-mcp-relay`, `LICENSE` and `README.md`. Linux binaries are statically linked (x86_64 static-pie, aarch64 static); macOS is an arm64 Mach-O |
+| macOS release binary | `--version` prints 1.0.0. `--tray` with dummy tokens serves `/health` and quits gracefully on `SIGINT` (exit 0) |
+
+**Not run:** the Linux binaries (no Linux host here) and Apple notarization (no `APPLE_*` secrets, so the macOS archive is cosign-signed and unsigned by Apple). The release is a **draft**; publishing is a manual maintainer step.
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.
