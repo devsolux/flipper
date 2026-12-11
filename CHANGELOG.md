@@ -37,6 +37,7 @@ C2 workspaces and radio command bridge, four misleading building-management wrap
 ### Fixed
 
 - Edition 2024 tail-expression drop order: the relay's `proxy` borrows the reply receiver so `PendingGuard` quarantines a timed-out tunnel before the channel closes.
+- Release signing: `scripts/release/sign.sh` retries each cosign signature up to four times with backoff. The first v1.0.0 runs failed when Sigstore's Rekor log answered HTTP 500 after cosign's own two attempts.
 - Lockfile security: serde_json 1.0.154 → 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and the yanked serde 1.0.229 → 1.0.230.
 - `firmware/src/modules/builtin/subghz.rs` did not parse: the removed `subghz_tx_from_file` definition had left three lines behind.
 - The relay stopped only on Ctrl-C and never closed the device tunnel itself; the WebSocket task simply died with the process. It now also stops on `SIGTERM` and closes the tunnel explicitly once the admitted request has finished.

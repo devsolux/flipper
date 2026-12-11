@@ -88,6 +88,12 @@ Changes: product name `Flipper MCP`, identifier `com.devsolux.flipper`, project 
 
 **Not run:** the Linux tray build (the Linux Rust target is not installed here) and Windows; a tray session on a Linux desktop; the workflow on GitHub, including the Ubuntu 24.04 musl builds; real Apple signing with `--identifier com.devsolux.flipper`.
 
+## First release run — v1.0.0, 2026-12-11
+
+Release run 48762642050 (tag `v1.0.0`) built all three relays on GitHub: `x86_64-unknown-linux-musl` (`ubuntu-24.04`), `aarch64-unknown-linux-musl` (`ubuntu-24.04-arm`) and `aarch64-apple-darwin` with the tray (`macos-26`; no `APPLE_*` secrets, so cosign mode). Signing failed twice for the same external reason: Sigstore's Rekor answered `500 unexpected result from transparency log` and cosign gave up after its two built-in attempts. The first attempt failed on the second archive, the re-run on `SHA256SUMS` after three successful signatures. No draft release was created.
+
+Fix: `scripts/release/sign.sh` retries each signature up to four times with linear backoff and removes any partial bundle between attempts. This was tested locally with a failing `cosign` stand-in: two failures per file all recovered on the third attempt, a permanent failure exits non-zero after four attempts with no bundle left behind, and invalid tuning values are rejected. `v1.0.0` was moved to the commit with the fix before any release existed, and the workflow was run again.
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.
