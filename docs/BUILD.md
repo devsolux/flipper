@@ -51,8 +51,8 @@ GitHub Actions runs no CI, tests or scans for this repository; there are no `sch
 | `make hooks-install` | `pre-commit` hooks from `.pre-commit-config.yaml`: gitleaks on staged changes, rustfmt, shellcheck and `make test-static` before each commit; `make ci` and `make security` before each push |
 | `make audit-schedule` | optional per-user launchd agent `com.devsolux.flipper.audit` running `make audit` weekly; `make audit-unschedule` removes it |
 | `make tray` | runs the relay with its desktop tray from `RELAY_ENV` (default `config/relay.env`); see [Optional relay](#optional-relay) |
-| `make clean` | removes `target/`, `dist/`, `flipper-app/dist/` and tool caches (`.ruff_cache`, `.mypy_cache`, `__pycache__`) |
-| `make clean-all` | `make clean`, plus `.venv`, ESP-IDF installs (`.embuild`), local Flipper SDK installs (`.ufbt`) and generated `sdkconfig` files; keeps lock files, local configuration, git hooks and the audit agent |
+| `make clean` | removes build output (`target/`, `build/`), release archives (`dist/`, `flipper-app/dist/`), firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches (`.ruff_cache`, `.mypy_cache`, `.pytest_cache`, `__pycache__`, `*.pyc`, coverage) and OS junk; installed trees are left for `make clean-all` |
+| `make clean-all` | `make clean`, plus `.venv`, ESP-IDF installs (`.embuild`), ESP managed components, local Flipper SDK installs (`.ufbt`), generated `sdkconfig` files, the `make hooks-install` git hooks and the `make audit-schedule` launchd agent. Both targets keep source, lock files, local configuration and logs, and never touch shared per-user toolchains |
 
 The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit`) are installed separately; no target installs them. On Homebrew, keg-only `rustup` proxies are put first on `PATH` so that `cargo +stable` works even when a Homebrew `rust` formula is installed. None of these targets flashes, publishes, deploys, commits or pushes.
 
@@ -64,7 +64,7 @@ The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `
 2. **Build:** locked release builds of the relay with Rust 1.100.1: static, headless `x86_64-unknown-linux-musl` (`ubuntu-24.04`) and `aarch64-unknown-linux-musl` (`ubuntu-24.04-arm`), and `aarch64-apple-darwin` with the desktop tray (`FEATURES=tray`, `macos-26`). Firmware and the FAP are not built or released (see the release checks below).
 3. **Sign the macOS build** in the `apple-signing` environment. If all six secrets below are set, the binary is codesigned with a Developer ID certificate (hardened runtime, identifier `com.devsolux.flipper`) and the zip is notarized. If all are empty, it falls back to cosign. A partial set fails the run.
 4. **Checksums and cosign:** `SHA256SUMS` covers every archive. Sigstore cosign (keyless, GitHub OIDC; installed by `sigstore/cosign-installer`) signs `SHA256SUMS` and every archive without an Apple signature, writing `<file>.sigstore.json` bundles. The public Sigstore log occasionally answers HTTP 5xx, so each signature is retried up to four times with linear backoff (`SIGN_ATTEMPTS`, `SIGN_BACKOFF_SECONDS`). A retry only adds another transparency-log entry.
-5. **Draft release:** tag runs create or refresh a **draft** GitHub release with verification instructions. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
+5. **Draft release:** tag runs create or refresh a **draft** GitHub release. `scripts/release/notes.sh` writes its notes: a downloads table, the `## X.Y.Z` section of `CHANGELOG.md` (a missing section fails the run), a link to the full changelog and verification commands. Preview them locally with the same environment variables. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
 
 | Secret (`apple-signing` environment) | Content |
 |---|---|

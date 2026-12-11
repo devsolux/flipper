@@ -1,8 +1,15 @@
 # Changelog
 
-## 1.0.0 — unreleased
+## Unreleased
 
-Flipper MCP's first release: a fresh, breaking source baseline with no legacy migration or compatibility aliases. No tag has been cut yet.
+### Changed
+
+- Release notes: `scripts/release/notes.sh` builds them from the version's `CHANGELOG.md` section, with a downloads table, a link to the full changelog and verification commands; `draft.sh` uses it, and a release without a changelog section fails. The published v1.0.0 notes were regenerated with it.
+- `make clean` now removes everything builds and tools generate (`target/`, `build/`, `dist/`, `*.elf`/`*.bin`/`*.fap`/`*.map`, Python, lint and coverage caches, OS junk) while leaving installed trees alone. `make clean-all` also removes everything installed for the repository: `.venv`, `.embuild`, ESP managed components, `.ufbt`, generated `sdkconfig`, the pre-commit git hooks and the launchd audit agent. Both keep source, lock files, local configuration and logs.
+
+## 1.0.0 — 2026-12-11
+
+Flipper MCP's first release: a fresh, breaking source baseline with no legacy migration or compatibility aliases.
 
 ### Added
 

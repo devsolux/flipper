@@ -287,6 +287,9 @@ class ProjectChecks(unittest.TestCase):
         self.assertTrue(labels)
         self.assertEqual(set(labels), {"ubuntu-24.04", "ubuntu-24.04-arm"})
         self.assertIn("FEATURES: tray", workflow)
+        # Release notes come from the version's changelog section.
+        self.assertRegex(read("CHANGELOG.md"), rf"(?m)^## {re.escape(VERSION)}( |$)")
+        self.assertIn('/notes.sh" "$dist" > "$notes"', read("scripts/release/draft.sh"))
 
 
 if __name__ == "__main__":

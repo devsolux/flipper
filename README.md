@@ -129,10 +129,10 @@ The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE`
 | `make audit` | `make security` plus RustSec advisories and a full-severity `trivy` report |
 | `make hooks-install` | Run fast checks before each commit, and `make ci` plus `make security` before each push |
 | `make tray` | Run the relay with its desktop tray using `RELAY_ENV` (default `config/relay.env`) |
-| `make clean` | Remove local release archives, build output (`target/`, `dist/`) and tool caches |
-| `make clean-all` | `make clean`, plus repository-local installs: `.venv`, ESP-IDF (`.embuild`), Flipper SDK (`.ufbt`), generated `sdkconfig` |
+| `make clean` | Remove everything builds and tools generate: `target/`, `build/`, `dist/`, firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches, OS junk |
+| `make clean-all` | `make clean`, plus everything installed for this repository: `.venv`, ESP-IDF (`.embuild`), ESP managed components, Flipper SDK (`.ufbt`), generated `sdkconfig`, the git hooks and the launchd audit agent |
 
-The clean targets never remove lock files, local configuration, git hooks or the optional launchd audit agent.
+Both keep source, lock files, local configuration (`config/config.txt`, `config/relay.env`, `.env`) and logs. Shared per-user toolchains (rustup, the `esp` toolchain, `~/.cargo`, the uv cache) are never touched.
 
 ## Releases
 
@@ -142,7 +142,7 @@ GitHub Actions runs **no** CI; every gate runs locally. The single [release work
 - codesigns and notarizes the macOS build as `com.devsolux.flipper` when Apple credentials are configured, and otherwise signs with Sigstore cosign;
 - writes signed `SHA256SUMS` and creates a **draft** release that a maintainer publishes manually.
 
-Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for verification commands.
+Release notes come from the version's section in [CHANGELOG.md](CHANGELOG.md). Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for verification commands.
 
 ## Security
 

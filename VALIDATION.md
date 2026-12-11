@@ -105,6 +105,18 @@ Run 48763443593 (`v1.0.0` at `3edc680`) **succeeded** and created the draft rele
 
 **Not run:** the Linux binaries (no Linux host here) and Apple notarization (no `APPLE_*` secrets, so the macOS archive is cosign-signed and unsigned by Apple). The release is a **draft**; publishing is a manual maintainer step.
 
+## Release notes and clean targets — 2026-12-11
+
+| Check | Outcome |
+|---|---|
+| `scripts/release/notes.sh` against the v1.0.0 asset names | **PASS**: downloads table, the `## 1.0.0` changelog section, full-changelog link and verification commands. With a notarized archive and no bundle, it prints the `codesign` check instead |
+| `notes.sh` with a version missing from `CHANGELOG.md` | **PASS**: exits 1 and names the missing section |
+| `make clean` in a scratch repository with dummy artifacts | **PASS**: removes `target/`, `build/`, `dist/`, `*.elf`/`*.bin`/`*.fap`/`*.map`, `__pycache__`/`*.pyc`, lint and coverage caches and `.DS_Store`. Keeps source, lock files, `config/relay.env`, `config/config.txt`, `.env`, logs and everything inside installed trees |
+| `make clean-all` in the same scratch repository | **PASS**: also removes `.venv`, `.embuild`, ESP managed components, `.ufbt` and `sdkconfig`, and uninstalls the pre-commit hooks (with `pre-commit` and through the fallback without it). It leaves an unrelated custom hook alone, and a second run succeeds |
+| shellcheck, `make ci`, `make security` | **PASS** |
+
+**Not run:** `make clean-all` with the launchd audit agent installed (it calls the existing `make audit-unschedule`), and `make clean`/`make clean-all` in this working checkout.
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.

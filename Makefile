@@ -268,14 +268,29 @@ audit-unschedule:
 # Desktop tray and cleanup
 #   make tray       run the relay with its desktop tray (status, Restart, Quit);
 #                   settings come from RELAY_ENV (copy config/relay.env.example, chmod 600)
-#   make clean      remove local release archives, build output and tool caches
-#   make clean-all  clean, plus everything installs created inside the repository:
-#                   .venv (uv), ESP-IDF (.embuild), Flipper SDK (.ufbt), generated sdkconfig
-# Neither clean target touches lock files, config/config.txt, config/relay.env, git hooks
-# or the launchd audit agent (make audit-unschedule removes that).
+#   make clean      remove everything builds and tools generate: build output (target/,
+#                   build/), release archives (dist/), firmware/FAP artifacts, caches, OS junk
+#   make clean-all  clean, plus everything installed for this repository: .venv (uv), ESP-IDF
+#                   (.embuild), ESP managed components, Flipper SDK (.ufbt), generated
+#                   sdkconfig, the git hooks from make hooks-install and the launchd agent
+#                   from make audit-schedule
+# Both keep source, lock files (Cargo.lock, uv.lock, ESP dependencies.lock), local
+# configuration (config/config.txt, config/relay.env, .env) and logs. Shared per-user
+# toolchains (rustup, the esp toolchain, ~/.cargo, the uv cache) are never touched.
 # -----------------------------------------------------------------------------
 
 RELAY_ENV ?= config/relay.env
+
+CLEAN_DIRS     := target firmware/target relay/target build firmware/build flipper-app/build \
+	dist flipper-app/dist .ruff_cache .mypy_cache .pytest_cache .hypothesis htmlcov
+CLEAN_FILES    := .coverage
+INSTALLED_DIRS := .venv .embuild firmware/.embuild .ufbt flipper-app/.ufbt \
+	managed_components firmware/managed_components
+GENERATED      := firmware/sdkconfig firmware/sdkconfig.old
+# Installed trees hold their own .bin/.elf files; make clean leaves them to make clean-all.
+CLEAN_PRUNE    := \( -path ./.git -o -path ./.venv -o -path ./.embuild -o -path ./firmware/.embuild \
+	-o -path ./.ufbt -o -path ./flipper-app/.ufbt -o -path ./managed_components \
+	-o -path ./firmware/managed_components \)
 
 .PHONY: tray clean clean-all
 
@@ -285,13 +300,26 @@ tray:
 		--tray --env-file "$(RELAY_ENV)"
 
 clean:
-	rm -rf target dist flipper-app/dist .ruff_cache .mypy_cache .pytest_cache
-	find . \( -path ./.git -o -path ./.venv \) -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
-	find . \( -path ./.git -o -path ./.venv \) -prune -o -type f -name .DS_Store -exec rm -f {} +
-	@echo "Removed build output, release archives and caches."
+	rm -rf $(CLEAN_DIRS) $(CLEAN_FILES)
+	find . $(CLEAN_PRUNE) -prune -o -type d \( -name __pycache__ -o -name __MACOSX \) -prune \
+		-exec rm -rf {} +
+	find . $(CLEAN_PRUNE) -prune -o -type f \( -name '*.elf' -o -name '*.bin' -o -name '*.fap' \
+		-o -name '*.map' -o -name '*.pyc' -o -name '*.profraw' -o -name .DS_Store \) -exec rm -f {} +
+	@echo "Removed build output, release archives, firmware/FAP artifacts and caches."
 
 clean-all: clean
-	rm -rf .venv .embuild firmware/.embuild .ufbt flipper-app/.ufbt \
-		firmware/sdkconfig firmware/sdkconfig.old
-	@echo "Removed installed toolchains and environments. Kept lock files, local configuration,"
-	@echo "git hooks and the audit agent. Reinstall with: uv sync, ./scripts/build.sh, ufbt."
+	rm -rf $(INSTALLED_DIRS) $(GENERATED)
+	@if command -v pre-commit >/dev/null 2>&1; then \
+		pre-commit uninstall --hook-type pre-commit --hook-type pre-push; \
+	else \
+		hooks="$$(git rev-parse --git-path hooks 2>/dev/null)"; \
+		for hook in pre-commit pre-push; do \
+			if [ -n "$$hooks" ] && [ -f "$$hooks/$$hook" ] && grep -q "pre-commit.com" "$$hooks/$$hook"; then \
+				rm -f "$$hooks/$$hook" && echo "Removed the $$hook git hook"; \
+			fi; \
+		done; \
+	fi
+	@if [ -f "$(AUDIT_PLIST)" ]; then $(MAKE) --no-print-directory audit-unschedule; fi
+	@echo "Removed installed environments, SDKs, managed components, git hooks and the audit agent."
+	@echo "Kept lock files and local configuration. Restore with: uv sync, ./scripts/build.sh,"
+	@echo "ufbt, make hooks-install, make audit-schedule."
