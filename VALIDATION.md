@@ -117,6 +117,20 @@ Run 48763443593 (`v1.0.0` at `3edc680`) **succeeded** and created the draft rele
 
 **Not run:** `make clean-all` with the launchd audit agent installed (it calls the existing `make audit-unschedule`), and `make clean`/`make clean-all` in this working checkout.
 
+## Agent instructions and skills — 2026-12-13
+
+| Check | Outcome |
+|---|---|
+| Agent Skills frontmatter rules for `dependency-and-runtime-standards`: YAML parse (Ruby Psych), no duplicate keys, only spec fields, name rules and directory match, description 1–1024 characters, relative references | **PASS** for the canonical directory and through the Claude Code link (description 456 characters, 118 lines). A deliberately invalid skill fails the same check |
+| `.claude/skills/dependency-and-runtime-standards` | **PASS**: Git mode `120000`, relative target `../../.agents/skills/dependency-and-runtime-standards`, resolves inside the repository; no broken links |
+| Fresh detached checkout of the staged tree | **PASS**: the link resolves and the skill validates |
+| Static discovery: Claude Code (`.claude/skills/`) and Codex (`.agents/skills/`) | **PASS**: each finds one skill, and both resolve to the same directory. No nested skill or instruction files |
+| `CLAUDE.md` | **PASS**: one `@AGENTS.md` import; `AGENTS.md` is 6,259 bytes (Codex default limit 32 KiB) |
+| `.gitignore` | **PASS**: ignores `CLAUDE.local.md` and `**/.claude/settings.local.json`; `CLAUDE.md` and `.claude/skills/` stay tracked |
+| `python3.12 scripts/check_project.py` and `git diff --check` | **PASS: 13/13**, including internal Markdown links |
+
+**Not run:** the official `skills-ref` validator (not installed; the checks above reimplement its documented rules), runtime skill listing (Claude Code 2.1.282 has no read-only listing command, and Codex is not installed here), Windows checkouts (symlinks need `core.symlinks`; no Windows workflow is documented), and `make ci`/`./scripts/test.sh` (the change touches no code).
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.

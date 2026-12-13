@@ -36,12 +36,13 @@ FAP SDK builds and physical-device test gates are described in `docs/BUILD.md`. 
 
 ## Dependency and runtime standards
 
-Before adding, upgrading or removing a dependency, or touching manifests or toolchain files, follow [`.agents/skills/dependency-and-runtime-standards/SKILL.md`](.agents/skills/dependency-and-runtime-standards/SKILL.md). Summary:
+Before adding, upgrading or removing a dependency, touching manifests or toolchain files, or changing the release workflow's action pins or runner labels, follow [`.agents/skills/dependency-and-runtime-standards/SKILL.md`](.agents/skills/dependency-and-runtime-standards/SKILL.md). It owns version formatting and the upgrade, purge and verification workflow.
 
-- Baselines: Rust stable 1.100.1+, `edition = "2024"`, `rust-version = "1.100"` (the `esp` Xtensa toolchain tops out at 1.100.0); Python 3.12+; Node.js >= 24 if Node is ever added. Project version stays `1.0.0`. No legacy shims or polyfills.
-- Get versions from the registry, never from memory. Cargo constraints: `"X"` for >= 1.0, `"0.Y"` for 0.Y.Z, `"0.0.Z"` exact. Python: ranges, no `==` pins. npm: `"^X.Y.Z"`. Keep explicitly pinned entries.
-- Read changelogs for breaking bumps. Run `-W rust-2024-compatibility` before edition changes, since drop order changes silently. Keep the cargo `unused_dependencies` lint clean. Never hardcode internal `target/` subdirectories.
-- Purge build artifacts and lockfiles before re-resolving; verify with `make ci` and `make security`.
+Baselines for all code: Rust stable 1.100.1+, `edition = "2024"`, `rust-version = "1.100"` (the `esp` Xtensa toolchain tops out at 1.100.0); Python 3.12+; Node.js >= 24 if Node is ever added. Project version stays `1.0.0`. Use modern APIs directly, with no legacy shims or polyfills. Never hardcode internal `target/` subdirectories.
+
+## Agent instructions and skills
+
+This file is the single source of shared agent instructions; `CLAUDE.md` only imports it for Claude Code. Each portable skill (Agent Skills format) has one implementation in `.agents/skills/<name>/`, where Codex discovers it. Claude Code discovers it through the relative directory symlink `.claude/skills/<name>` → `../../.agents/skills/<name>`. Edit only the canonical copy, and add the link when you add a skill.
 
 ## Maintenance
 

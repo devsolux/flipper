@@ -22,4 +22,7 @@ __MACOSX/
 /config/relay.env
 /firmware/sdkconfig
 /firmware/sdkconfig.old
+# Personal Claude Code files; shared ones are CLAUDE.md and .claude/skills/.
+CLAUDE.local.md
+**/.claude/settings.local.json
 # Cargo.lock and managed-component lock files must be reviewed and committed once resolved.

@@ -6,6 +6,7 @@
 
 - Release notes: `scripts/release/notes.sh` builds them from the version's `CHANGELOG.md` section, with a downloads table, a link to the full changelog and verification commands; `draft.sh` uses it, and a release without a changelog section fails. The published v1.0.0 notes were regenerated with it.
 - `make clean` now removes everything builds and tools generate (`target/`, `build/`, `dist/`, `*.elf`/`*.bin`/`*.fap`/`*.map`, Python, lint and coverage caches, OS junk) while leaving installed trees alone. `make clean-all` also removes everything installed for the repository: `.venv`, `.embuild`, ESP managed components, `.ufbt`, generated `sdkconfig`, the pre-commit git hooks and the launchd audit agent. Both keep source, lock files, local configuration and logs.
+- Agent instructions: `AGENTS.md` is the single shared source, and a new `CLAUDE.md` only imports it. `.agents/skills/` holds the one implementation of each portable skill; Claude Code now discovers `dependency-and-runtime-standards` through the relative symlink `.claude/skills/dependency-and-runtime-standards`. The skill also activates for release-workflow action pins and runner labels, and `AGENTS.md` keeps only its always-applicable baselines instead of a second copy of its rules. `.gitignore` excludes personal `CLAUDE.local.md` and `.claude/settings.local.json` files.
 
 ## 1.0.0 — 2026-12-11
 

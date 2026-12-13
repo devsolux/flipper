@@ -1,6 +1,6 @@
 ---
 name: dependency-and-runtime-standards
-description: Runtime baselines, dependency version formatting, and the upgrade/cleanup workflow for this repository (Rust 1.100+/edition 2024, Python 3.12+, Node 24+ if ever added). Use before adding, upgrading, or removing any dependency; before editing Cargo.toml, pyproject.toml, package.json, toolchain or runtime-version files; and when refactoring for new language or library releases.
+description: Runtime baselines, dependency version formatting, and the upgrade/cleanup workflow for this repository (Rust 1.100+/edition 2024, Python 3.12+, Node 24+ if ever added). Use before adding, upgrading, or removing any dependency; before editing Cargo.toml, pyproject.toml, package.json, toolchain or runtime-version files; before changing GitHub Actions pins or runner labels in the release workflow; and when refactoring for new language or library releases.
 ---
 
 # Dependency and runtime standards
@@ -62,7 +62,7 @@ Node 24 APIs (`fetch`, `fs.rm`, `fs.glob`, `--env-file`, `node:test`) over packa
   comment (`uses: actions/checkout@<40-hex> # v7.0.1`). Resolve a tag via
   `gh api repos/OWNER/REPO/git/ref/tags/TAG`, dereferencing annotated tags through `git/tags/SHA`.
 - Prefer runner-provided tools over third-party actions (rustup, `gh`, `codesign`, `xcrun`).
-  Pin tool versions too (`RUST_TOOLCHAIN`, `cosign-release`).
+  Pin tool versions too (workflow `env:` `RUST_TOOLCHAIN`, `COSIGN_RELEASE`).
 - Linux jobs run on Ubuntu 24.04 LTS (`ubuntu-24.04`, `ubuntu-24.04-arm`); the structural check
   rejects other Ubuntu labels. If a label is ever newer than actionlint knows, declare it in
   `.github/actionlint.yaml` and remove it once actionlint does.
