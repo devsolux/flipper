@@ -1,7 +1,7 @@
 # Flipper MCP. Version truth is [workspace.package].version in Cargo.toml.
 APP_NAME ?= Flipper MCP
 APP_ID   ?= com.devsolux.flipper
-VERSION  ?= 1.0.0
+VERSION  ?= 1.0.1
 
 # -----------------------------------------------------------------------------
 # GitHub — CLI auth, local repo init, gh repo create, push (override as needed)

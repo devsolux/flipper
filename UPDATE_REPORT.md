@@ -1,6 +1,6 @@
 # Flipper MCP — implementation report
 
-The native ESP32-S2 Rust server, matching native Flipper FAP, and optional single-device Rust relay are retained. Version declarations now use **1.0.0**. Legacy aliases, dynamic execution surfaces, misleading functionality, unused workspaces and deployment scaffolding are removed rather than migrated.
+The native ESP32-S2 Rust server, matching native Flipper FAP, and optional single-device Rust relay are retained. Version declarations now use **1.0.1**. Legacy aliases, dynamic execution surfaces, misleading functionality, unused workspaces and deployment scaffolding are removed rather than migrated.
 
 **Coverage is explicit:** 34 Flipper definitions retained in source, nine read-only by default and 25 requiring local opt-in. Of the original 47 definitions, 12 are removed and one additional saved-file Sub-GHz transmit operation is unimplemented and excluded. All 62 Marauder commands are tracked; only one optional diagnostic adapter is implemented in source, and **61 remain unimplemented**. No physical operation is marked hardware-verified.
 
@@ -18,7 +18,7 @@ The native ESP32-S2 Rust server, matching native Flipper FAP, and optional singl
 | Desktop tray | `relay/src/tray.rs`, `assets/flipper.png` | Optional `tray` feature: status line, Restart and Quit, project icon, identifier `com.devsolux.flipper`; headless server builds are unchanged |
 | Embedded networking | `firmware/src/tunnel/`, `firmware/src/wifi/`, SDK/Cargo configuration | Truthful identity, verified-WSS configuration, SDK-managed heartbeat, station-only WiFi, managed-component metadata |
 | Marauder | `firmware/src/marauder.rs`, `config/capabilities.json` | Optional second-MCU protocol probe with no raw-command fallback; full inventory and explicit gaps |
-| Tests and tooling | `tests/`, `firmware/tests/`, relay unit tests, `scripts/`, `Makefile` | Native codec sanitizer tests, 29 Rust regression tests (27 without the `tray` feature), 13 structural checks, local-first CI, `make clean`/`make clean-all` and explicit build/flash separation |
+| Tests and tooling | `tests/`, `firmware/tests/`, relay unit tests, `scripts/`, `Makefile` | Native codec sanitizer tests, 29 Rust regression tests (27 without the `tray` feature), 14 structural checks, local-first CI, `make clean`/`make clean-all` and explicit build/flash separation |
 | Documentation | `README.md`, `AGENTS.md`, `SECURITY.md`, `docs/` | Replaced stale architecture/setup claims with actual responsibility boundaries, contracts, constraints and release gates |
 
 ## Corrected findings from the earlier inventory
@@ -33,7 +33,7 @@ Marauder firmware cannot simply be installed alongside the server image on the s
 
 ## Removed legacy
 
-Removed C2 agent/client/shared workspaces, spoofed vendor/building identities, pseudo-C tool registration, generic remote command execution, dynamic SD-card app/config tool loading, legacy SSE, the redundant WiFi manager wrapper, unmaintained cloud/container/Kubernetes/bootstrap templates, automatic release/cloud publishing jobs, remote installer/release scripts and outdated documentation. The original MIT license and attribution remain unchanged.
+Removed C2 agent/client/shared workspaces, spoofed vendor/building identities, pseudo-C tool registration, generic remote command execution, dynamic SD-card app/config tool loading, legacy SSE, the redundant WiFi manager wrapper, unmaintained cloud/container/Kubernetes/bootstrap templates, automatic release/cloud publishing jobs, remote installer/release scripts and outdated documentation. The project remains under the MIT license; [LICENSE](LICENSE) carries the DevSolux notice and the upstream Rooster Coop LLC notice.
 
 See [the per-file change list](docs/CHANGED_FILES.md) for the archive comparison.
 

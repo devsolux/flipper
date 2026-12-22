@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 APP_NAME = "Flipper MCP"
 APP_ID = "com.devsolux.flipper"
 # Generated or third-party trees (virtualenv, build output, caches) are not project files.
@@ -290,6 +290,23 @@ class ProjectChecks(unittest.TestCase):
         # Release notes come from the version's changelog section.
         self.assertRegex(read("CHANGELOG.md"), rf"(?m)^## {re.escape(VERSION)}( |$)")
         self.assertIn('/notes.sh" "$dist" > "$notes"', read("scripts/release/draft.sh"))
+
+    def test_14_license_notices_ship_with_every_component(self) -> None:
+        text = read("LICENSE")
+        self.assertTrue(
+            text.startswith("MIT License\n\nCopyright (c) DevSolux (www.devsolux.com)\n")
+        )
+        # The upstream MIT license requires this notice in every copy; never drop or rename it.
+        self.assertIn("\nCopyright (c) 2026 Rooster Coop LLC\n", text)
+        for component in ("firmware", "relay", "flipper-app"):
+            self.assertEqual(read(f"{component}/LICENSE"), text, f"{component}/LICENSE differs")
+        workspace = tomllib.loads(read("Cargo.toml"))["workspace"]
+        self.assertEqual(workspace["package"]["license"], "MIT")
+        for member in ("firmware", "relay"):
+            package = tomllib.loads(read(f"{member}/Cargo.toml"))["package"]
+            self.assertTrue(package["license"]["workspace"])
+        self.assertEqual(tomllib.loads(read("pyproject.toml"))["project"]["license"], "MIT")
+        self.assertIn('"$ROOT/LICENSE"', read("scripts/release/package.sh"))
 
 
 if __name__ == "__main__":

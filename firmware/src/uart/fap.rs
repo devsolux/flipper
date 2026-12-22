@@ -51,7 +51,7 @@ impl FapProtocol {
         ));
     }
     pub fn push_pong(&self) {
-        self.push("PONG|1.0.0");
+        self.push("PONG|1.0.1");
     }
     pub fn poll_messages(&mut self) -> Vec<FapMessage> {
         let mut lines: Vec<_> = self.pending.drain(..).collect();
@@ -76,7 +76,7 @@ impl FapProtocol {
                     }
                 } else if let Some(value) = line.strip_prefix("CONFIG|") {
                     return Some(FapMessage::Config(value.to_string()));
-                } else if line == "PING|1.0.0" {
+                } else if line == "PING|1.0.1" {
                     return Some(FapMessage::Ping);
                 }
                 None
@@ -126,7 +126,7 @@ impl FapProtocol {
                 Ok(None) => {
                     if (line.starts_with("CMD|")
                         || line.starts_with("CONFIG|")
-                        || line == "PING|1.0.0")
+                        || line == "PING|1.0.1")
                         && self.pending.len() < 4
                     {
                         self.pending.push(line);

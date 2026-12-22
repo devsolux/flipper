@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "project_version": "1.0.0",
+  "project_version": "1.0.1",
   "prepared_on": "2026-10-21",
   "runtime_authority": "firmware fixed registry and local ToolPolicy; this file is an audit inventory only",
   "counts": {

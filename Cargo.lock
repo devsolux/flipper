@@ -1174,7 +1174,7 @@ dependencies = [
 
 [[package]]
 name = "flipper-mcp"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "embuild",
@@ -1187,7 +1187,7 @@ dependencies = [
 
 [[package]]
 name = "flipper-mcp-relay"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "axum",

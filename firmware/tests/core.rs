@@ -51,7 +51,7 @@ fn response(server: &McpServer, request: Value) -> Value {
 }
 #[test]
 fn version_and_source_catalog_are_consistent() {
-    assert_eq!(flipper_mcp::VERSION, "1.0.0");
+    assert_eq!(flipper_mcp::VERSION, "1.0.1");
     let definitions: Vec<_> = builtin::register_all()
         .iter()
         .flat_map(|m| m.tools())
@@ -137,7 +137,7 @@ fn initialize_is_truthful_and_does_not_advertise_empty_capabilities() {
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
         "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}),
     );
-    assert_eq!(reply["result"]["serverInfo"]["version"], "1.0.0");
+    assert_eq!(reply["result"]["serverInfo"]["version"], "1.0.1");
     assert!(reply["result"]["capabilities"].get("resources").is_none());
     assert_eq!(reply["result"]["serverInfo"]["name"], "flipper-mcp");
 }

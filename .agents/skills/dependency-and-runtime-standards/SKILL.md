@@ -6,8 +6,9 @@ description: Runtime baselines, dependency version formatting, and the upgrade/c
 # Dependency and runtime standards
 
 These rules are permanent. They apply alongside, and never override, the
-non-negotiable boundaries in the root `AGENTS.md`. The project's own version stays
-`1.0.0` in every manifest (`[workspace.package].version` is the source of truth).
+non-negotiable boundaries in the root `AGENTS.md`. The project's own version is
+`1.0.1` in every manifest (`[workspace.package].version` is the source of truth); change it
+only when the maintainer asks.
 Use modern APIs directly: no legacy workarounds, polyfills, or compatibility shims.
 
 ## Runtime baselines

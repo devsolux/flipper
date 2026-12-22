@@ -18,7 +18,7 @@ There is no AI call inside this execution path. A caller's model may propose a t
 
 ## Startup and configuration
 
-The companion takes UART/expansion ownership and sends `PING|1.0.0`. The board waits before sending traffic. Configuration is read from the companion's SD path, passed as a complete framed record, validated against a candidate copy, saved as one NVS string, then acknowledged. Only a valid SSID, bearer token and tool configuration allow normal service startup. WiFi is **station mode only**; there is no hidden AP fallback or captive portal.
+The companion takes UART/expansion ownership and sends `PING|1.0.1`. The board waits before sending traffic. Configuration is read from the companion's SD path, passed as a complete framed record, validated against a candidate copy, saved as one NVS string, then acknowledged. Only a valid SSID, bearer token and tool configuration allow normal service startup. WiFi is **station mode only**; there is no hidden AP fallback or captive portal.
 
 On a later configuration change, both local and relayed admissions are disabled. Restarting the HTTP listener does not bypass this requirement: the board must reboot into the saved configuration. There is no migration from older NVS namespaces or old UART formats.
 

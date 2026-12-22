@@ -31,7 +31,7 @@ target/release/flipper-mcp-relay
 target/xtensa-esp32s2-espidf/release/flipper-mcp
 ```
 
-For the companion, from `flipper-app/` run the build command supported by the selected installed SDK (normally `ufbt`). Record the SDK revision and generated output. Its source version is 1.0.0; the Flipper FAP binary manifest stores major/minor version fields rather than a full three-part patch number.
+For the companion, from `flipper-app/` run the build command supported by the selected installed SDK (normally `ufbt`). Record the SDK revision and generated output. Its source version is 1.0.1; the Flipper FAP binary manifest stores major/minor version fields rather than a full three-part patch number.
 
 A successful ELF link does not prove it fits a flash partition. Inspect the actual partition table, generated flash images, firmware image size and runtime memory/stack usage. Do not compare the ELF file's total disk size to the flash capacity as a substitute.
 
@@ -118,7 +118,7 @@ Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the se
 
 The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static musl release binaries, leave the feature off.
 
-Bind the relay to loopback behind a TLS reverse proxy. The board URL is `wss://YOUR_RELAY_HOST/tunnel`; client requests use `https://YOUR_RELAY_HOST/mcp`. Forward WebSocket Upgrade headers and disable proxy request buffering/timeouts that would invalidate the bounded request lifecycle. Do not enable wildcard CORS or log Authorization headers. Keep HTTP and WSS on the same authenticated relay instance. There is no multi-device load-balancing or session replication protocol in 1.0.0.
+Bind the relay to loopback behind a TLS reverse proxy. The board URL is `wss://YOUR_RELAY_HOST/tunnel`; client requests use `https://YOUR_RELAY_HOST/mcp`. Forward WebSocket Upgrade headers and disable proxy request buffering/timeouts that would invalidate the bounded request lifecycle. Do not enable wildcard CORS or log Authorization headers. Keep HTTP and WSS on the same authenticated relay instance. There is no multi-device load-balancing or session replication protocol in 1.0.1.
 
 ## Required release checks not yet completed
 

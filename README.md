@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-f39c12">
+  <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-f39c12">
   <img alt="Rust 1.100+, edition 2024" src="https://img.shields.io/badge/rust-1.100%2B%20%C2%B7%202024-b7410e">
   <img alt="MCP protocol 2025-11-25" src="https://img.shields.io/badge/MCP-2025--11--25-4c6ef5">
-  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f9e44">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f9e44"></a>
 </p>
 
 ---
 
 > [!IMPORTANT]
-> **Flipper MCP 1.0.0 is a source release, not a hardware-validated binary.** Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally. ESP-IDF/Xtensa firmware builds, Flipper SDK builds and physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
+> **Flipper MCP 1.0.1 is a source release, not a hardware-validated binary.** Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally. ESP-IDF/Xtensa firmware builds, Flipper SDK builds and physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
 
 ## Overview
 
@@ -64,7 +64,7 @@ Remote client -- HTTPS + client token --> optional relay (one device, desktop tr
 Optional, separate Marauder MCU <-- UART1 --> ESP32-S2 diagnostics adapter
 ```
 
-- The companion speaks a **versioned custom protocol**, not the stock Flipper CLI. Build both sides from the same source; the firmware waits for the companion's `PING|1.0.0` handshake before sending UART traffic.
+- The companion speaks a **versioned custom protocol**, not the stock Flipper CLI. Build both sides from the same source; the firmware waits for the companion's `PING|1.0.1` handshake before sending UART traffic.
 - Flipper UART: ESP32-S2 **GPIO43 TX / GPIO44 RX at 115200**. Optional Marauder UART: **GPIO1 TX / GPIO2 RX**, subject to board routing and electrical validation.
 - One outstanding transaction per physical adapter. A timeout means an **unknown outcome**; nothing is retried automatically.
 - Marauder is a separate MCU and firmware. BLE tools in this project run on the **Flipper**, not on the ESP32-S2.
@@ -171,4 +171,8 @@ tests/           native C codec tests (Rust tests live beside their crates)
 
 ## License
 
-[MIT](LICENSE). The original license and attribution are preserved. Use Flipper MCP only with authorization over the hardware, radio environment, files and connected devices involved.
+[MIT](LICENSE), Copyright (c) DevSolux (www.devsolux.com). Flipper MCP derives from [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp) by Rooster Coop LLC, also under MIT, and `LICENSE` keeps that copyright notice. Include the complete file with every copy or binary you distribute; `firmware/`, `relay/` and `flipper-app/` each carry an identical copy.
+
+The license covers the software and its documentation. It does not cover `assets/flipper.png` (Flipper Devices' dolphin artwork), Flipper names and trademarks, or third-party dependencies, which keep their own terms.
+
+Use Flipper MCP only with authorization over the hardware, radio environment, files and connected devices involved.

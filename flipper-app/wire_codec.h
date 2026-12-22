@@ -6,7 +6,7 @@
 #include <string.h>
 #include <limits.h>
 
-#define FLIPPER_MCP_VERSION "1.0.0"
+#define FLIPPER_MCP_VERSION "1.0.1"
 #define WIRE_MAX_LINE 2047
 #define WIRE_FILE_ROOT "/ext/apps_data/flipper_mcp/files"
 

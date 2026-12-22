@@ -38,7 +38,7 @@ FAP SDK builds and physical-device test gates are described in `docs/BUILD.md`. 
 
 Before adding, upgrading or removing a dependency, touching manifests or toolchain files, or changing the release workflow's action pins or runner labels, follow [`.agents/skills/dependency-and-runtime-standards/SKILL.md`](.agents/skills/dependency-and-runtime-standards/SKILL.md). It owns version formatting and the upgrade, purge and verification workflow.
 
-Baselines for all code: Rust stable 1.100.1+, `edition = "2024"`, `rust-version = "1.100"` (the `esp` Xtensa toolchain tops out at 1.100.0); Python 3.12+; Node.js >= 24 if Node is ever added. Project version stays `1.0.0`. Use modern APIs directly, with no legacy shims or polyfills. Never hardcode internal `target/` subdirectories.
+Baselines for all code: Rust stable 1.100.1+, `edition = "2024"`, `rust-version = "1.100"` (the `esp` Xtensa toolchain tops out at 1.100.0); Python 3.12+; Node.js >= 24 if Node is ever added. Project version is `1.0.1`; change it only when the maintainer asks. Use modern APIs directly, with no legacy shims or polyfills. Never hardcode internal `target/` subdirectories.
 
 ## Agent instructions and skills
 

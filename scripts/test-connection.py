@@ -80,7 +80,7 @@ def main() -> None:
         {
             "protocolVersion": "2025-11-25",
             "capabilities": {},
-            "clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.0"},
+            "clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.1"},
         },
         1,
     )

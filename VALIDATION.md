@@ -14,7 +14,7 @@ The final check results and commands are recorded below. A source consistency ch
 | Shell syntax for all helpers | **PASS** using `bash -n` |
 | Python syntax, TOML parsing and internal Markdown links | **PASS** as part of the structural suite |
 | Workflow YAML parsing and version consistency | **PASS**; CI has read-only repository permissions and no publishing/deployment jobs |
-| Source hygiene and original attribution | **PASS**: no generated binaries, nested archives, VCS internals, OS metadata or populated config files; original `LICENSE` preserved byte-for-byte |
+| Source hygiene and original attribution | **PASS**: no generated binaries, nested archives, VCS internals, OS metadata or populated config files; original `LICENSE` preserved byte-for-byte. **Corrected 2026-12-22:** the license terms were preserved, but the upstream copyright line had been replaced; see [MIT licensing](#mit-licensing--2026-12-22) |
 
 ### Recorded command output
 
@@ -131,6 +131,34 @@ Run 48763443593 (`v1.0.0` at `3edc680`) **succeeded** and created the draft rele
 
 **Not run:** the official `skills-ref` validator (not installed; the checks above reimplement its documented rules), runtime skill listing (Claude Code 2.1.282 has no read-only listing command, and Codex is not installed here), Windows checkouts (symlinks need `core.symlinks`; no Windows workflow is documented), and `make ci`/`./scripts/test.sh` (the change touches no code).
 
+## MIT licensing — 2026-12-22
+
+The DevSolux notice in `LICENSE` is now yearless, and the upstream notice `Copyright (c) 2026 Rooster Coop LLC` is restored. This baseline derives from [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp): all 113 modified or removed paths in `docs/CHANGED_FILES.md` exist in that repository, and the two license files differed only in the copyright line.
+
+| Check | Outcome |
+|---|---|
+| MIT body in `LICENSE` and the copies in `firmware/`, `relay/` and `flipper-app/` against the SPDX and OSI texts (whitespace and quote style normalized) | **PASS**: identical; the four files are byte-identical |
+| Structural check, plus 4 negative mutations (upstream notice removed, year added, drifted copy, changed Cargo license) | **PASS: 14/14**; every mutation rejected |
+| `make ci` (macOS, Rust 1.100.1) | **PASS**: 7,237 codec assertions; 27/27 Rust tests by default and 12/12 relay tests with `tray`; Clippy clean; release relay build |
+| gitleaks, `trivy fs` HIGH/CRITICAL, actionlint, zizmor (`auditor`) | **PASS**: no findings |
+| `cargo metadata`, `cargo package --list`, `uv lock --check` | **PASS**: both crates report `MIT` and list `LICENSE`; the packed `flipper-mcp` crate contains it; lock files unchanged |
+| `scripts/release/package.sh` for `aarch64-apple-darwin` | **PASS**: the zip holds the binary, `README.md` and the complete `LICENSE` |
+
+**Not run:** the Linux archives (GNU tar is not installed here; they use the same staging step), firmware and FAP builds. The published v1.0.0 source and archives are unchanged and lack the upstream notice. `assets/flipper.png` shares its XMP original document ID with the icon of qFlipper (GPL-3.0); it is outside the MIT license, and permission to distribute it is unconfirmed. Release archives do not include the license notices of the linked Rust dependencies.
+
+## Version 1.0.1 — 2026-12-22
+
+Runtime code differs from the `v1.0.0` tag only in the version string, including the `PING|`/`PONG|` handshake on both sides. Firmware and companion must therefore be updated together.
+
+| Check | Outcome |
+|---|---|
+| Parts of `make ci`, run separately (macOS, Rust 1.100.1): rustfmt, ruff + mypy, `./scripts/test.sh`, `./scripts/build-relay.sh` | **PASS**: 14/14 structural checks; 7,237 codec assertions; 27/27 Rust tests by default and 12/12 relay tests with `tray`; Clippy clean; release relay build |
+| gitleaks, `trivy fs` HIGH/CRITICAL, actionlint, zizmor (`auditor`) | **PASS**: no findings |
+| `Cargo.lock`, `uv.lock` | **PASS**: only this project's own version changed |
+| Release scripts for 1.0.1, `aarch64-apple-darwin` | **PASS**: the binary prints `1.0.1`; `version.sh` accepts tag `v1.0.1`; the zip holds the complete `LICENSE`; `notes.sh` uses the `## 1.0.1` changelog section |
+
+**Not run:** firmware and FAP builds, so the new handshake is checked only as matching source strings; the Linux archives; the release workflow on GitHub.
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.
@@ -146,4 +174,4 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 - Exercise the hardware matrix and failure cases in `docs/BUILD.md`, including actual API/export compatibility, power/memory/stack/flash-partition use, GPIO invariance, file semantics, BLE/native radio lifecycle, TLS validation, WebSocket fragmentation/reconnection/destructor failure, local stop and cable/board/companion loss.
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**
 
-No source entry is marked hardware-verified. Version **1.0.0** identifies the new source baseline; it is not evidence that the release blockers have passed.
+No source entry is marked hardware-verified. Version **1.0.1** identifies the current source; it is not evidence that the release blockers have passed.

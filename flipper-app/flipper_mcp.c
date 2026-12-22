@@ -1524,7 +1524,7 @@ static void uart_parse_line(FlipperMcpApp* app, char* line) {
         }
     } else if(strncmp(line, "ACK|", 4) == 0 && strlen(line + 4) < sizeof(app->ack)) {
         strcpy(app->ack, line + 4); app->ack_received = true;
-    } else if(strcmp(line, "PONG|1.0.0") == 0 && !app->status[0]) {
+    } else if(strcmp(line, "PONG|1.0.1") == 0 && !app->status[0]) {
         strcpy(app->status, "Board connected. Load SD configuration if required.");
     }
     furi_mutex_release(app->data_mutex);
