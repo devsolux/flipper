@@ -148,7 +148,7 @@ The DevSolux notice in `LICENSE` is now yearless, and the upstream notice `Copyr
 
 ## Version 1.0.1 — 2026-12-22
 
-Runtime code differs from the `v1.0.0` tag only in the version string, including the `PING|`/`PONG|` handshake on both sides. Firmware and companion must therefore be updated together.
+At this point, before the dependency upgrade and bug fixes recorded at the end of this file, runtime code differed from the `v1.0.0` tag only in the version string, including the `PING|`/`PONG|` handshake on both sides. Firmware and companion must therefore be updated together.
 
 | Check | Outcome |
 |---|---|
@@ -188,3 +188,18 @@ No source entry is marked hardware-verified. Version **1.0.1** identifies the cu
 | `cargo audit`, trivy, actionlint, zizmor | **PASS**: no vulnerabilities; four allowed "unmaintained" warnings |
 
 **Not run:** the ESP Xtensa build. The component versions are declared but have not been resolved or compiled. ESP-IDF stays at v5.2.5 for the reason given in `docs/BUILD.md`; Espressif's support for the v5.2 series has ended.
+
+## Bug hunt — 2026-12-23
+
+A source review of the relay, board, companion and scripts, compared with the Flipper firmware 1.5.1, `esp-idf-svc` 0.54.2 and MCP 2025-11-25 sources. The fixes are listed in `CHANGELOG.md`.
+
+| Check | Outcome |
+|---|---|
+| `flipper_mcp.c` type-checked on the host against prototypes generated from the firmware 1.5.1 export list, with hand-written type stubs (scratch harness, not in the repository) | **PASS**: no errors or warnings; every SDK function it calls is exported, apart from those in the linked `ble_profile` library |
+| Sub-GHz, BLE keyboard, IR, RFID, iButton, power and log handlers run against mocks of the firmware rules (address and undefined-behavior sanitizers) | **PASS** for all 22 scenarios. The previous source fails 16 of the 21 that apply to it, including decoding inside the capture interrupt |
+| New Rust tests run against copies with the relay idle limit, backoff threshold or Marauder argument check removed | **PASS**: each copy fails its test |
+| New structural check run against the previous companion source | **PASS**: rejected |
+| `make ci` (macOS, Rust 1.100.1, Python 3.12) | **PASS**: 15/15 structural checks; 7,264 codec assertions; 31/31 Rust tests by default and 14/14 relay tests with `tray`; Clippy, rustfmt, ruff and mypy clean; release relay build |
+| `make security` | **PASS**: no findings |
+
+**Not run:** the ESP Xtensa and FAP SDK builds, and any physical device. The WiFi reconnection in `main.rs` was checked only against the driver source. The floating-point `sscanf` failure in `ir_tx_raw` was inferred from the firmware's build flags, not reproduced. The host mocks model the firmware; they do not replace a radio or Bluetooth test.

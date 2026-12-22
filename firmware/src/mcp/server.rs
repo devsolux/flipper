@@ -139,17 +139,24 @@ impl McpServer {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                let result = if name == "marauder_protocol_info"
-                    && self.marauder_available.load(Ordering::Acquire)
-                {
-                    if !args.as_object().is_some_and(|a| a.is_empty()) {
-                        return write_rpc_error(
-                            writer,
-                            id,
-                            INVALID_PARAMS,
-                            "marauder_protocol_info accepts no arguments",
-                        );
-                    }
+                let marauder = name == "marauder_protocol_info"
+                    && self.marauder_available.load(Ordering::Acquire);
+                // MCP: an unknown or disabled tool or a malformed call is a protocol error. Bad
+                // argument values are a tool error, so that a model can read and correct them.
+                if !marauder && let Err(error) = self.tools.permitted(name) {
+                    return write_rpc_error(writer, id, INVALID_PARAMS, &error.to_string());
+                }
+                let Some(fields) = args.as_object() else {
+                    return write_rpc_error(
+                        writer,
+                        id,
+                        INVALID_PARAMS,
+                        "arguments must be an object",
+                    );
+                };
+                let result = if marauder && !fields.is_empty() {
+                    ToolResult::error("marauder_protocol_info accepts no arguments")
+                } else if marauder {
                     match self
                         .marauder
                         .as_ref()
@@ -165,9 +172,6 @@ impl McpServer {
                         None => ToolResult::error("DEVICE_BUSY"),
                     }
                 } else {
-                    if let Err(error) = self.tools.validate_call(name, &args) {
-                        return write_rpc_error(writer, id, INVALID_PARAMS, &error.to_string());
-                    }
                     self.tools.call_tool(name, &args)
                 };
                 // Never log arguments, credentials, captures, or tool result contents.

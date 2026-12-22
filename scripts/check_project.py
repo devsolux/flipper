@@ -308,6 +308,24 @@ class ProjectChecks(unittest.TestCase):
         self.assertEqual(tomllib.loads(read("pyproject.toml"))["project"]["license"], "MIT")
         self.assertIn('"$ROOT/LICENSE"', read("scripts/release/package.sh"))
 
+    def test_15_companion_radio_and_parsing_invariants(self) -> None:
+        # No host build covers this file, and breaking any of these crashes or misleads.
+        source = read("flipper-app/flipper_mcp.c")
+        # The capture callback runs in an interrupt; the decoder allocates memory.
+        self.assertRegex(source, r"start_async_rx\(device, subghz_capture_cb, &capture\)")
+        self.assertNotRegex(source, r"start_async_rx\([^;]*subghz_receiver_decode")
+        # Loading a preset resets the radio and with it the frequency.
+        for call in ("subghz_devices_load_preset(", "subghz_devices_set_frequency("):
+            self.assertEqual(source.count(call), 1, call)
+        self.assertLess(
+            source.index("subghz_devices_load_preset("),
+            source.index("subghz_devices_set_frequency("),
+        )
+        # The firmware's newlib-nano scanf has no float support.
+        self.assertNotRegex(source, r"scanf\([^;]*%[0-9.]*[aefg]")
+        # Keyboard modifiers belong in the report's modifier byte, not among the key codes.
+        self.assertNotRegex(source, r"HID_KEYBOARD_[LR]_(CTRL|SHIFT|ALT|GUI)")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

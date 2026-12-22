@@ -31,3 +31,4 @@ png = { version = "0.18", optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["io-util"] }

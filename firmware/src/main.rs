@@ -159,6 +159,7 @@ fn main() -> Result<()> {
     logs.push("Authenticated MCP started; permissions loaded from local configuration");
     fap.lock().unwrap().push_tools(&server.list_tool_names());
     let mut requires_reboot = false;
+    let mut wifi_up = true;
     let mut ticks = 0u32;
     loop {
         thread::sleep(Duration::from_millis(250));
@@ -215,6 +216,22 @@ fn main() -> Result<()> {
             }
         }
         ticks = ticks.wrapping_add(1);
+        // The driver does not reconnect by itself after losing the access point. This only
+        // starts an attempt; the next check sees the result.
+        if ticks % 60 == 0 {
+            let up = wifi.is_connected().unwrap_or(false);
+            if !up {
+                let _ = wifi.wifi_mut().connect();
+            }
+            if up != wifi_up {
+                wifi_up = up;
+                logs.push(if up {
+                    "WiFi reconnected"
+                } else {
+                    "WiFi connection lost; reconnecting"
+                });
+            }
+        }
         if ticks % 20 == 0 {
             let ip = wifi
                 .wifi()

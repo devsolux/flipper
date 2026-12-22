@@ -4,6 +4,7 @@ pub mod log_buffer;
 pub mod marauder;
 pub mod mcp;
 pub mod modules;
+pub mod retry;
 pub mod security;
 pub mod uart;
 

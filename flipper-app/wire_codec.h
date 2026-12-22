@@ -3,12 +3,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <limits.h>
 
 #define FLIPPER_MCP_VERSION "1.0.1"
 #define WIRE_MAX_LINE 2047
 #define WIRE_FILE_ROOT "/ext/apps_data/flipper_mcp/files"
+#define WIRE_MAX_IR_TIMINGS 128
 
 typedef struct {
     char bytes[WIRE_MAX_LINE + 1];
@@ -77,6 +79,37 @@ static inline bool wire_parse_request(const char* text, uint32_t* id, const char
     }
     if(!digits || !value || *text != '|' || !text[1]) return false;
     *id = value; *payload = text + 1; return true;
+}
+/* Sub-GHz key files hold eight big-endian bytes. Each hex digit counts as four key bits. */
+static inline bool wire_parse_key(const char* text, uint8_t key[8], uint32_t* bits) {
+    uint64_t value = 0; size_t digits = 0;
+    for(; text[digits]; digits++) {
+        int nibble = wire_hex(text[digits]);
+        if(nibble < 0 || digits >= 16) return false;
+        value = (value << 4) | (uint64_t)nibble;
+    }
+    if(!digits) return false;
+    for(size_t i = 0; i < 8; i++) key[i] = (uint8_t)(value >> (56 - 8 * i));
+    *bits = (uint32_t)(digits * 4); return true;
+}
+/* "<hz> <duty> <us> <us> ...". Not sscanf: the firmware's newlib-nano has no %f support. */
+static inline bool wire_parse_ir_raw(const char* text, uint32_t* frequency, float* duty,
+                                     uint32_t* timings, size_t capacity, size_t* count) {
+    char* end;
+    if(*text < '0' || *text > '9') return false;
+    *frequency = (uint32_t)strtoul(text, &end, 10);
+    if(*end != ' ' || end[1] < '0' || end[1] > '9') return false;
+    *duty = strtof(end + 1, &end);
+    if(!(*duty > 0.0f && *duty < 1.0f)) return false;
+    *count = 0;
+    while(*end == ' ') {
+        const char* item = end + 1;
+        if(*item < '0' || *item > '9' || *count >= capacity) return false;
+        unsigned long value = strtoul(item, &end, 10);
+        if(!value || value > 100000) return false;
+        timings[(*count)++] = (uint32_t)value;
+    }
+    return *end == '\0' && *count > 0;
 }
 static inline bool wire_valid_path(const char* path, bool allow_root) {
     const size_t root = sizeof(WIRE_FILE_ROOT) - 1;

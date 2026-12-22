@@ -41,6 +41,21 @@ int main(void) {
     strcpy(file, config); strcat(file, "api_token=again\n"); CHECK(!wire_config_frame(file, frame, sizeof(frame)));
     strcpy(file, "wifi_ssid=only\n"); CHECK(!wire_config_frame(file, frame, sizeof(frame)));
     strcpy(file, config); CHECK(!wire_config_frame(file, frame, 20));
+    uint8_t key[8]; uint32_t bits = 0;
+    CHECK(wire_parse_key("0074BADE", key, &bits) && bits == 32);
+    CHECK(memcmp(key, "\x00\x00\x00\x00\x00\x74\xBA\xDE", 8) == 0);
+    CHECK(wire_parse_key("aBc", key, &bits) && bits == 12 && key[6] == 0x0A && key[7] == 0xBC);
+    CHECK(wire_parse_key("FEDCBA9876543210", key, &bits) && bits == 64 && key[0] == 0xFE && key[7] == 0x10);
+    const char* bad_keys[] = {"", "0x1", "12G4", "1 2", "11112222333344445"};
+    for(size_t i=0; i<sizeof(bad_keys)/sizeof(bad_keys[0]); i++) CHECK(!wire_parse_key(bad_keys[i], key, &bits));
+    uint32_t hz = 0, timings[4]; float duty = 0; size_t count = 0;
+    CHECK(wire_parse_ir_raw("38000 0.33 9000 4500 560", &hz, &duty, timings, 4, &count));
+    CHECK(hz == 38000 && duty > 0.329f && duty < 0.331f && count == 3);
+    CHECK(timings[0] == 9000 && timings[1] == 4500 && timings[2] == 560);
+    CHECK(wire_parse_ir_raw("38000 0.5 1 2 3 4", &hz, &duty, timings, 4, &count) && count == 4);
+    const char* bad_ir[] = {"", "38000", "38000 0.33", "38000 0.33 ", "38000 1.5 9000", "38000 0 9000", "38000 nan 9000",
+        "38000 0.33 9000 -1", "38000 0.33 9000 x", "38000 0.33 9000  1", "38000 0.33 0", "38000 0.33 100001", "38000 0.33 1 2 3 4 5", "-1 0.33 9"};
+    for(size_t i=0; i<sizeof(bad_ir)/sizeof(bad_ir[0]); i++) CHECK(!wire_parse_ir_raw(bad_ir[i], &hz, &duty, timings, 4, &count));
     /* Deterministic byte round trips exercise delimiters without any external fuzzing tool. */
     for(unsigned int seed=1;seed<=1024;seed++) {
         char source[64]; unsigned int state=seed;

@@ -5,6 +5,7 @@ use flipper_mcp::{
     marauder::{LineIo, MarauderAdapter, MarauderDevice, parse_protocol_info},
     mcp::{McpServer, jsonrpc::parse_request},
     modules::{builtin, registry::ModuleRegistry},
+    retry::Backoff,
     security::{self, ToolPolicy},
     uart::{
         FlipperProtocol,
@@ -18,6 +19,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
 struct MockFlipper(Arc<AtomicUsize>);
@@ -97,6 +99,49 @@ fn readonly_default_and_removed_tools_cannot_execute() {
         assert!(reply.get("error").is_some());
     }
     assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+#[test]
+fn bad_arguments_are_tool_errors_and_never_reach_the_device() {
+    let (server, count) = fixture(ToolPolicy::default());
+    server.set_enabled(true);
+    let call = |params: Value| {
+        response(
+            &server,
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":params}),
+        )
+    };
+    for arguments in [
+        json!({}),
+        json!({"pin":"PA9"}),
+        json!({"pin":7}),
+        json!({"pin":"PA7","x":1}),
+    ] {
+        let reply = call(json!({"name":"gpio_read","arguments":arguments}));
+        assert_eq!(reply["result"]["isError"], true, "{reply}");
+        assert!(reply["result"]["content"][0]["text"].is_string());
+    }
+    // Malformed calls and disabled tools stay protocol errors, whatever their arguments.
+    for params in [
+        json!({"name":"gpio_read","arguments":[]}),
+        json!({"name":"gpio_read","arguments":null}),
+        json!({"name":"gpio_set","arguments":{"pin":"PA7","value":2}}),
+        json!({"name":"marauder_protocol_info","arguments":{}}),
+        json!({"arguments":{}}),
+    ] {
+        let reply = call(params);
+        assert_eq!(reply["error"]["code"], -32602, "{reply}");
+    }
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+#[test]
+fn relay_backoff_grows_and_resets_only_after_a_working_session() {
+    let mut backoff = Backoff::default();
+    let mut delay = |session| backoff.after(Duration::from_secs(session)).as_secs();
+    // A connection attempt may fail only after its 60 second deadline.
+    let failed: Vec<_> = [0, 61, 10, 70, 0, 61, 0].map(&mut delay).into();
+    assert_eq!(failed, [2, 4, 8, 16, 32, 60, 60]);
+    assert_eq!(delay(3600), 2);
+    assert_eq!(delay(0), 4);
 }
 #[test]
 fn local_stop_denies_all_transports() {
@@ -310,6 +355,23 @@ fn marauder_only_sends_a_correlated_protocol_probe() {
     assert_eq!(adapter.protocol_info().unwrap()["firmware"], "test");
     assert_eq!(sent.lock().unwrap()[0], b"protocolinfo --machine fmcp-1\n");
     assert!(parse_protocol_info(line, "different").unwrap().is_none());
+    // Attached through the server: arguments are refused before anything reaches the adapter.
+    let io = MockLines {
+        lines: VecDeque::from([line.to_string()]),
+        sent: sent.clone(),
+    };
+    let (mut server, _) = fixture(ToolPolicy::default());
+    server
+        .attach_marauder(Box::new(MarauderAdapter::new(io)))
+        .unwrap();
+    server.set_enabled(true);
+    let probes = sent.lock().unwrap().len();
+    let reply = response(
+        &server,
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"marauder_protocol_info","arguments":{"x":1}}}),
+    );
+    assert_eq!(reply["result"]["isError"], true);
+    assert_eq!(sent.lock().unwrap().len(), probes);
     assert!(
         parse_protocol_info("@MARAUDER:{}", "fmcp-1")
             .unwrap()

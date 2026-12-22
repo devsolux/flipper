@@ -31,6 +31,9 @@ pub const APP_NAME: &str = "Flipper MCP";
 pub const APP_ID: &str = "com.devsolux.flipper";
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
+/// The board pings every 20 seconds. A board that lost power or WiFi never closes its connection,
+/// and without this limit it would block its own reconnection.
+const DEVICE_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct Config {
     pub client_token: String,
@@ -51,7 +54,9 @@ impl Config {
                 && self
                     .device_id
                     .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                && !self.device_id.starts_with('-')
+                && !self.device_id.ends_with('-'),
             "Invalid device ID"
         );
         Ok(())
@@ -78,6 +83,7 @@ struct Inner {
 pub struct AppState {
     config: Config,
     inner: Mutex<Inner>,
+    idle_timeout: Duration,
 }
 impl AppState {
     pub fn new(config: Config) -> anyhow::Result<Arc<Self>> {
@@ -85,6 +91,7 @@ impl AppState {
         Ok(Arc::new(Self {
             config,
             inner: Mutex::new(Inner::default()),
+            idle_timeout: DEVICE_IDLE_TIMEOUT,
         }))
     }
     fn disconnect(&self, generation: Uuid) {
@@ -395,14 +402,19 @@ async fn device_session(state: Arc<AppState>, socket: WebSocket) {
         });
     }
     let (mut sink, mut stream) = socket.split();
+    let idle = tokio::time::sleep(state.idle_timeout);
+    tokio::pin!(idle);
     loop {
         tokio::select! {
             _ = closed.changed() => break,
+            () = &mut idle => break,
             message = outgoing_rx.recv() => {
                 let Some(message) = message else { break; };
                 if !matches!(tokio::time::timeout(Duration::from_secs(10), sink.send(message)).await, Ok(Ok(()))) { break; }
             }
             message = stream.next() => {
+                // Only received frames count: sending into a dead connection can succeed for minutes.
+                idle.as_mut().reset(tokio::time::Instant::now() + state.idle_timeout);
                 match message {
                     Some(Ok(Message::Text(body))) => if state.complete(generation, &body).is_err() { break; },
                     Some(Ok(Message::Ping(body))) => {
@@ -572,6 +584,76 @@ mod tests {
             response.await.is_err(),
             "the waiter learns the outcome is unknown"
         );
+    }
+    #[tokio::test]
+    async fn silent_device_is_dropped_and_can_reconnect() {
+        use tokio::{
+            io::{AsyncReadExt, AsyncWriteExt},
+            net::{TcpListener, TcpStream},
+            time::{Instant, sleep},
+        };
+        let idle_timeout = Duration::from_millis(600);
+        let mut state = Arc::into_inner(state()).unwrap();
+        state.idle_timeout = idle_timeout;
+        let state = Arc::new(state);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(axum::serve(listener, router(state.clone())).into_future());
+        let connected = || state.inner.lock().unwrap().device.is_some();
+        let connect = async || {
+            let mut socket = TcpStream::connect(address).await.unwrap();
+            let request = format!(
+                "GET /tunnel HTTP/1.1\r\nHost: relay.test\r\nConnection: Upgrade\r\n\
+                 Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n\
+                 Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+                 Authorization: Bearer {}\r\nX-Device-ID: flipper-mcp\r\n\r\n",
+                "b".repeat(64)
+            );
+            socket.write_all(request.as_bytes()).await.unwrap();
+            let mut reply = [0; 512];
+            let size = socket.read(&mut reply).await.unwrap();
+            assert!(reply[..size].starts_with(b"HTTP/1.1 101 "));
+            while !connected() {
+                sleep(Duration::from_millis(5)).await;
+            }
+            socket
+        };
+        let mut board = connect().await;
+        // Masked, empty ping frames keep the session open past the limit.
+        let started = Instant::now();
+        while started.elapsed() < idle_timeout * 2 {
+            board.write_all(&[0x89, 0x80, 0, 0, 0, 0]).await.unwrap();
+            sleep(idle_timeout / 6).await;
+            assert!(connected());
+        }
+        // The socket stays open but silent, as after a power loss.
+        tokio::time::timeout(idle_timeout * 5, async {
+            while connected() {
+                sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("a silent device is disconnected");
+        let _reconnected = connect().await;
+        drop(board);
+        server.abort();
+    }
+    #[test]
+    fn device_ids_follow_the_board_rules() {
+        for (device_id, valid) in [
+            ("flipper-mcp", true),
+            ("-flipper", false),
+            ("flipper-", false),
+            ("Flipper", false),
+            ("", false),
+        ] {
+            let config = Config {
+                client_token: "a".repeat(64),
+                device_token: "b".repeat(64),
+                device_id: device_id.into(),
+            };
+            assert_eq!(config.validate().is_ok(), valid, "{device_id:?}");
+        }
     }
     #[test]
     fn old_disconnect_does_not_remove_new_connection() {

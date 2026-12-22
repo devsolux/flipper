@@ -19,13 +19,13 @@ impl FlipperModule for SubGhzModule {
         vec![
             ToolDefinition {
                 name: "subghz_tx".to_string(),
-                description: "Transmit a Sub-GHz signal with the specified protocol, key, and frequency. Supports Princeton, CAME, Linear, and other static protocols."
+                description: "Transmit a Sub-GHz signal with the specified protocol, key, and frequency. Supports static protocols such as Princeton and CAME. Each hex digit of the key counts as 4 bits, so key lengths that are not a multiple of 4 bits (for example 10-bit Linear) are rejected."
                     .to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "protocol": { "type": "string", "description": "Protocol name (e.g. 'Princeton', 'CAME', 'Linear')" },
-                        "key": { "type": "string", "description": "Key/data to transmit (hex string, e.g. '000001')" },
+                        "protocol": { "type": "string", "description": "Protocol name (e.g. 'Princeton', 'CAME')" },
+                        "key": { "type": "string", "description": "Key/data to transmit (hex string, e.g. '000001' for 24 bits)" },
                         "frequency": { "type": "integer", "description": "Frequency in Hz (e.g. 433920000 for 433.92 MHz)" }
                     },
                     "required": ["protocol", "key", "frequency"]

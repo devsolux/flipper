@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-## 1.0.1 — 2026-12-22
+## 1.0.1 — 2026-12-23
 
-Licensing and tooling release; tool behavior is unchanged. The UART handshake requires matching versions, so update the firmware and the companion together.
+Bug-fix, dependency and licensing release. The tool list and the default permissions are unchanged. The UART handshake requires matching versions, so update the firmware and the companion together.
 
 ### Changed
 
+- MCP: `tools/call` now returns rejected argument values as a tool result with `isError: true`, as the 2025-11-25 specification asks, instead of a JSON-RPC error. Unknown or disabled tools and malformed calls remain JSON-RPC errors.
+- `subghz_tx` no longer advertises Linear: its 10-bit key cannot be written as whole hex digits.
 - Dependencies: every crate is on the latest release its dependents allow (tokio 1.55, hyper 1.13.1, tracing 0.1.45, embuild 0.33.8 and others), with mypy 2.5, ruff 0.17.8 and cosign v3.1.7. The board's managed components move to `espressif/esp_websocket_client` 1.9.0 and `espressif/mdns` 1.16.1. The relay tunnel now ignores the WebSocket component's new start-up events, which would otherwise have ended every session, and gives up on a connection attempt after 60 seconds.
 - Release notes: `scripts/release/notes.sh` builds them from the version's `CHANGELOG.md` section, with a downloads table, a link to the full changelog and verification commands; `draft.sh` uses it, and a release without a changelog section fails. The published v1.0.0 notes were regenerated with it.
 - `make clean` now removes everything builds and tools generate (`target/`, `build/`, `dist/`, `*.elf`/`*.bin`/`*.fap`/`*.map`, Python, lint and coverage caches, OS junk) while leaving installed trees alone. `make clean-all` also removes everything installed for the repository: `.venv`, `.embuild`, ESP managed components, `.ufbt`, generated `sdkconfig`, the pre-commit git hooks and the launchd audit agent. Both keep source, lock files, local configuration and logs.
@@ -21,6 +23,18 @@ Licensing and tooling release; tool behavior is unchanged. The UART handshake re
 
 ### Fixed
 
+- `subghz_rx` crashed the Flipper on the first received pulse: the decoder ran inside the capture interrupt and with the wrong arguments. Pulses are now queued and decoded in the worker thread. Short listening times down to 100 ms are honored instead of being raised to one second.
+- `subghz_tx` could never transmit: the key was written in a format the firmware rejects, and Princeton also lacked its required pulse length. In addition, the radio preset was loaded after the frequency and reset it. A frequency that the region settings forbid is now an error.
+- `ble_hid_type` and `ble_hid_press` sent Ctrl, Shift, Alt and GUI as ordinary keys instead of modifiers. The advertised left and right variants (`LCTRL`, `RALT`, …) were rejected. A combination with two ordinary keys is now an error instead of silently dropping one.
+- `ibutton_read_and_save` and `rfid_read_and_save` reported success when saving the file failed.
+- `ir_tx_raw` no longer depends on floating-point `sscanf`, which the Flipper firmware's C library does not provide.
+- `system_power_info` reported the 5 V output as `usb_connected`; it now measures USB power.
+- The companion's log view repeated the board's whole log every five seconds.
+- The board never reconnected to WiFi after losing the access point.
+- Relay: a board that disappeared without closing its connection stayed "connected" and blocked its own reconnection. The relay now drops a device after 60 seconds of silence.
+- The board's relay reconnect delay stayed at 60 seconds after the first few disconnects; a working session now resets it to 2 seconds.
+- The relay rejects device IDs with a leading or trailing `-`, which no board can use.
+- `scripts/release/build-relay.sh` failed with macOS's bash 3.2 when `FEATURES` was not set.
 - `LICENSE` again includes `Copyright (c) 2026 Rooster Coop LLC`, the notice of the upstream [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp) project. The 1.0.0 source and release archives omitted it.
 
 ## 1.0.0 — 2026-12-11
