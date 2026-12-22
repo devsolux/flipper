@@ -29,7 +29,9 @@ A stop command prevents new admissions, not an operation already running in nati
 
 File writes are bounded and checked, but not a crash-atomic filesystem transaction. Failure may leave a partial file. Binary transfers are unsupported; invalid UTF-8 device output fails. Hardware constraints, analog GPIO behavior, RF permission checks enforced by the Flipper SDK, and persistent BLE modes must be exercised on the exact device/SDK combination.
 
-The upstream ESP WebSocket client's destructor contains fallible shutdown calls that may panic; disconnect handling needs an actual embedded build and fault-injection test. The wrapper's fragmented-frame behavior also requires real-server interoperability testing. No release-readiness claim is made until those gates pass.
+The upstream ESP WebSocket client's destructor logs shutdown failures instead of panicking (`esp-idf-svc` 0.54.2), and `esp_websocket_client` 1.9.0 waits for its task before freeing the client; disconnect handling still needs an actual embedded build and fault-injection test.
+
+`esp_websocket_client` 1.9.0 follows HTTP redirects during the upgrade when built with ESP-IDF 5.5.1 or later, which could resend the bearer token to another host. The code path is not compiled on the pinned v5.2.5. Disable or guard it before moving to a newer ESP-IDF. The wrapper's fragmented-frame behavior also requires real-server interoperability testing. No release-readiness claim is made until those gates pass.
 
 ## Reporting
 

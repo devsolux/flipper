@@ -24,7 +24,7 @@ defaults:
 
 env:
   RUST_TOOLCHAIN: "1.100.1"
-  COSIGN_RELEASE: "v3.1.6"
+  COSIGN_RELEASE: "v3.1.7"
 
 jobs:
   plan:

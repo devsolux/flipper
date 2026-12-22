@@ -48,7 +48,7 @@ work, never memory.
 
 **pyproject.toml**: compatible ranges, never `==` pins. Dev tools go in
 `[dependency-groups] dev` with major bounds (`uv add --dev --bounds major`, giving
-for example `"ruff>=0.17.6,<0.18.0"`). The helper scripts are stdlib-only: keep
+for example `"ruff>=0.17.8,<0.18.0"`). The helper scripts are stdlib-only: keep
 `dependencies = []`.
 
 **package.json** (if added): caret-prefix plain SemVer (`"^X.Y.Z"`). Leave existing range

@@ -175,3 +175,16 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**
 
 No source entry is marked hardware-verified. Version **1.0.1** identifies the current source; it is not evidence that the release blockers have passed.
+
+## Dependency upgrade — 2026-12-23
+
+`cargo update` moved about 34 crates, including tokio 1.54.1 → 1.55.0, hyper 1.13.0 → 1.13.1, tracing 0.1.44 → 0.1.45 and embuild 0.33.7 → 0.33.8. Dev tools: mypy 2.4.1 → 2.5.0, ruff 0.17.6 → 0.17.8, cosign v3.1.6 → v3.1.7. ESP components: `esp_websocket_client` 1.1.0 → 1.9.0, `mdns` 1.3.0 → 1.16.1. Rust 1.100.1, the pinned actions, `esp-idf-svc` 0.54.2 and the other direct crates were already current. `generic-array` 0.14.7 and `matchit` 0.8.4 are held back by their dependents.
+
+| Check | Outcome |
+|---|---|
+| Release notes of the main upgraded packages (tokio, hyper, hyper-util, tracing, tracing-subscriber, muda, ruff, cosign, `mdns`) and the `esp_websocket_client` source | Read; only the WebSocket component needs a code change. The release notes of the remaining transitive crates and mypy were **not** read |
+| `mdns` 1.16.1 against the bindings | **PASS** (source comparison): every function `esp-idf-svc` 0.54.2 calls has the same signature as in 1.3.0 |
+| `tunnel/client.rs` against a host stand-in for the WebSocket bindings (scratch crate, not in the repository) | **PASS**: the start-up event is ignored, and a connection error or an error while connected ends the session. The previous code fails the same test |
+| `cargo audit`, trivy, actionlint, zizmor | **PASS**: no vulnerabilities; four allowed "unmaintained" warnings |
+
+**Not run:** the ESP Xtensa build. The component versions are declared but have not been resolved or compiled. ESP-IDF stays at v5.2.5 for the reason given in `docs/BUILD.md`; Espressif's support for the v5.2 series has ended.
