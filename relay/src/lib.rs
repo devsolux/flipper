@@ -605,7 +605,7 @@ mod tests {
             let request = format!(
                 "GET /tunnel HTTP/1.1\r\nHost: relay.test\r\nConnection: Upgrade\r\n\
                  Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n\
-                 Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+                 Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\
                  Authorization: Bearer {}\r\nX-Device-ID: flipper-mcp\r\n\r\n",
                 "b".repeat(64)
             );
