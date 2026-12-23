@@ -3,7 +3,11 @@ use flipper_mcp::{
     config::Settings,
     log_buffer::LogBuffer,
     marauder::{LineIo, MarauderAdapter, MarauderDevice, parse_protocol_info},
-    mcp::{McpServer, jsonrpc::parse_request},
+    mcp::{
+        McpServer,
+        jsonrpc::parse_request,
+        protocol::{Headers, check_http},
+    },
     modules::{builtin, registry::ModuleRegistry},
     retry::Backoff,
     security::{self, ToolPolicy},
@@ -42,7 +46,15 @@ fn fixture(policy: ToolPolicy) -> (McpServer, Arc<AtomicUsize>) {
         count,
     )
 }
-fn response(server: &McpServer, request: Value) -> Value {
+/// Send a request with the metadata that MCP requires, so that only its own content can fail.
+fn response(server: &McpServer, mut request: Value) -> Value {
+    request["params"]["_meta"] = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    });
+    raw_response(server, request)
+}
+fn raw_response(server: &McpServer, request: Value) -> Value {
     let mut output = Vec::new();
     assert!(
         server
@@ -96,7 +108,7 @@ fn readonly_default_and_removed_tools_cannot_execute() {
             &server,
             json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":{}}}),
         );
-        assert!(reply.get("error").is_some());
+        assert_eq!(reply["error"]["code"], -32602, "{reply}");
     }
     assert_eq!(count.load(Ordering::SeqCst), 0);
 }
@@ -147,14 +159,15 @@ fn relay_backoff_grows_and_resets_only_after_a_working_session() {
 fn local_stop_denies_all_transports() {
     let (server, count) = fixture(ToolPolicy::default());
     let request = json!({"jsonrpc":"2.0","id":"x","method":"tools/call","params":{"name":"system_device_info"}});
-    assert!(response(&server, request.clone()).get("error").is_some());
+    let stopped = |reply: Value| assert_eq!(reply["error"]["code"], -31000, "{reply}");
+    stopped(response(&server, request.clone()));
     server.set_enabled(true);
     assert_eq!(
         response(&server, request.clone())["result"]["isError"],
         false
     );
     server.set_enabled(false);
-    assert!(response(&server, request).get("error").is_some());
+    stopped(response(&server, request));
     assert_eq!(count.load(Ordering::SeqCst), 1);
 }
 #[test]
@@ -174,17 +187,145 @@ fn notifications_have_no_effects_or_response() {
     assert_eq!(count.load(Ordering::SeqCst), 0);
 }
 #[test]
-fn initialize_is_truthful_and_does_not_advertise_empty_capabilities() {
+fn discovery_is_truthful_and_does_not_advertise_empty_capabilities() {
     let (server, _) = fixture(ToolPolicy::default());
     server.set_enabled(true);
     let reply = response(
         &server,
-        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
-        "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}),
+        json!({"jsonrpc":"2.0","id":1,"method":"server/discover"}),
     );
-    assert_eq!(reply["result"]["serverInfo"]["version"], "1.0.1");
-    assert!(reply["result"]["capabilities"].get("resources").is_none());
-    assert_eq!(reply["result"]["serverInfo"]["name"], "flipper-mcp");
+    let result = &reply["result"];
+    assert_eq!(result["supportedVersions"], json!(["2026-07-28"]));
+    assert_eq!(result["capabilities"], json!({"tools":{}}));
+}
+#[test]
+fn every_result_is_complete_and_names_the_server() {
+    let (server, _) = fixture(ToolPolicy::default());
+    server.set_enabled(true);
+    let call = |method: &str, params: Value| {
+        response(
+            &server,
+            json!({"jsonrpc":"2.0","id":"a","method":method,"params":params}),
+        )
+    };
+    for (reply, cacheable) in [
+        (call("server/discover", json!({})), true),
+        (call("tools/list", json!({})), true),
+        (call("tools/call", json!({"name":"system_uptime"})), false),
+        (call("tools/call", json!({"name":"gpio_read"})), false),
+    ] {
+        assert_eq!(reply["id"], "a");
+        let result = &reply["result"];
+        assert_eq!(result["resultType"], "complete", "{reply}");
+        assert_eq!(
+            result["_meta"]["io.modelcontextprotocol/serverInfo"],
+            json!({"name":"flipper-mcp","version":"1.0.1"})
+        );
+        assert_eq!(result["ttlMs"].is_u64(), cacheable, "{reply}");
+        // The list depends on this board's allowlist: a shared cache must not pass it on.
+        assert_eq!(result["cacheScope"] == "private", cacheable, "{reply}");
+    }
+    let listed = call("tools/list", json!({}));
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 9);
+    let paged = call("tools/list", json!({"cursor":"x"}));
+    assert_eq!(paged["error"]["code"], -32602);
+}
+#[test]
+fn requests_without_valid_metadata_never_reach_the_device() {
+    let (server, count) = fixture(ToolPolicy::default());
+    server.set_enabled(true);
+    let version = "io.modelcontextprotocol/protocolVersion";
+    let capabilities = "io.modelcontextprotocol/clientCapabilities";
+    for (method, meta, code) in [
+        ("tools/call", json!(null), -32602),
+        ("tools/call", json!({}), -32602),
+        ("tools/call", json!({capabilities:{}}), -32602),
+        ("tools/call", json!({version:"2026-07-28"}), -32602),
+        (
+            "tools/call",
+            json!({version:"2026-07-28",capabilities:[]}),
+            -32602,
+        ),
+        (
+            "tools/call",
+            json!({version:"2025-11-25",capabilities:{}}),
+            -32022,
+        ),
+        (
+            "ping",
+            json!({version:"2026-07-28",capabilities:{}}),
+            -32601,
+        ),
+        (
+            "initialize",
+            json!({version:"2026-07-28",capabilities:{}}),
+            -32601,
+        ),
+    ] {
+        let reply = raw_response(
+            &server,
+            json!({"jsonrpc":"2.0","id":5,"method":method,"params":{"name":"system_uptime","_meta":meta}}),
+        );
+        assert_eq!(reply["error"]["code"], code, "{reply}");
+        assert_eq!(reply["id"], 5);
+        // An older client can show nothing but this message.
+        let message = reply["error"]["message"].as_str().unwrap();
+        assert!(message.contains("2026-07-28"), "{message}");
+        let unsupported = json!({"supported":["2026-07-28"],"requested":"2025-11-25"});
+        assert_eq!(reply["error"]["data"] == unsupported, code == -32022);
+    }
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+#[test]
+fn http_headers_must_match_the_body() {
+    let body = |method: &str, name: &str, version: &str| {
+        let text = json!({"jsonrpc":"2.0","id":1,"method":method,"params":{"name":name,"_meta":{
+            "io.modelcontextprotocol/protocolVersion":version,
+            "io.modelcontextprotocol/clientCapabilities":{}}}});
+        parse_request(&text.to_string()).unwrap()
+    };
+    let call = body("tools/call", "gpio_read", "2026-07-28");
+    let check = |request, version: &str, method: &str, name: &str| {
+        let headers = [
+            ("mcp-protocol-version", version),
+            ("mcp-method", method),
+            ("mcp-name", name),
+        ];
+        let headers = Headers::read(|wanted| {
+            let found = headers.iter().find(|(n, _)| wanted.eq_ignore_ascii_case(n));
+            found.map(|(_, value)| *value).filter(|v| !v.is_empty())
+        });
+        check_http(request, &headers)
+            .err()
+            .map(|e| (e.code, e.http_status()))
+    };
+    let mismatch = Some((-32020, 400));
+    let now = "2026-07-28";
+    assert_eq!(check(&call, now, "tools/call", "gpio_read"), None);
+    let encoded = "=?base64?Z3Bpb19yZWFk?=";
+    assert_eq!(check(&call, now, "tools/call", encoded), None);
+    for (version, method, name) in [
+        ("", "tools/call", "gpio_read"),
+        (now, "", "gpio_read"),
+        (now, "tools/call", ""),
+        ("2025-11-25", "tools/call", "gpio_read"),
+        (now, "tools/list", "gpio_read"),
+        (now, "Tools/Call", "gpio_read"),
+        (now, "tools/call", "system_uptime"),
+        (now, "tools/call", "=?base64?c3lzdGVtX3VwdGltZQ==?="),
+        (now, "tools/call", "=?base64?Z3Bpb19yZWF?="),
+    ] {
+        let outcome = check(&call, version, method, name);
+        assert_eq!(outcome, mismatch, "{version:?} {method:?} {name:?}");
+    }
+    let old = body("tools/list", "", "2025-11-25");
+    assert_eq!(check(&old, "2025-11-25", "", ""), Some((-32022, 400)));
+    let removed = body("ping", "", now);
+    assert_eq!(check(&removed, now, "ping", ""), Some((-32601, 404)));
+    // What a 2025-11-25 client sends first: no header and the version outside `_meta`.
+    let legacy = r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"old","version":"1"}}}"#;
+    let legacy = parse_request(legacy).unwrap();
+    assert_eq!(check(&legacy, "", "", ""), mismatch);
 }
 #[test]
 fn invalid_rpc_shapes_are_rejected() {
@@ -198,6 +339,13 @@ fn invalid_rpc_shapes_are_rejected() {
         r#"{"jsonrpc":"2.0","method":"ping","params":[]}"#,
     ] {
         assert!(parse_request(body).is_err(), "{body}");
+    }
+    // An error repeats the request's ID if that can be read, and has none otherwise.
+    let error = |body| parse_request(body).unwrap_err().to_json();
+    let shape = error(r#"{"jsonrpc":"2.0","id":7,"method":"tools/list","params":[]}"#);
+    assert_eq!(shape["id"], 7);
+    for body in ["{", r#"{"jsonrpc":"2.0","id":null,"method":"x"}"#] {
+        assert!(error(body).get("id").is_none());
     }
     let numeric = parse_request(r#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#).unwrap();
     let text = parse_request(r#"{"jsonrpc":"2.0","id":"7","method":"ping"}"#).unwrap();

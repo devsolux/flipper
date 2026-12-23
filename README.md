@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-f39c12">
   <img alt="Rust 1.100+, edition 2024" src="https://img.shields.io/badge/rust-1.100%2B%20%C2%B7%202024-b7410e">
-  <img alt="MCP protocol 2025-11-25" src="https://img.shields.io/badge/MCP-2025--11--25-4c6ef5">
+  <img alt="MCP protocol 2026-07-28" src="https://img.shields.io/badge/MCP-2026--07--28-4c6ef5">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f9e44"></a>
 </p>
 
@@ -41,7 +41,7 @@ Flipper MCP lets a trusted MCP client operate a Flipper Zero through a fixed, de
 | Removed definitions | **12** misleading, unsafe or legacy definitions removed (no hidden aliases) |
 | Saved-file Sub-GHz transmit | **Not implemented**; removed from the executable catalog |
 | ESP32 Marauder | **62** commands inventoried; only the optional `protocolinfo` adapter is implemented, the other **61** are not |
-| MCP transport | Stateless, authenticated Streamable HTTP, protocol `2025-11-25`; no SSE |
+| MCP transport | Stateless, authenticated Streamable HTTP, protocol `2026-07-28` only; no SSE. Clients limited to `2025-11-25` or older cannot connect |
 
 All radio, emulation, HID, configuration and storage-mutation tools are **disabled by default**. The machine-readable [capability inventory](config/capabilities.json) and the [coverage matrix](docs/TOOL_COVERAGE.md) separate source implementation, removal and pending work. A command in an upstream CLI is not automatically an MCP tool.
 

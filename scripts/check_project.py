@@ -326,6 +326,17 @@ class ProjectChecks(unittest.TestCase):
         # Keyboard modifiers belong in the report's modifier byte, not among the key codes.
         self.assertNotRegex(source, r"HID_KEYBOARD_[LR]_(CTRL|SHIFT|ALT|GUI)")
 
+    def test_16_mcp_version_and_header_checks(self) -> None:
+        match = re.search(r'PROTOCOL_VERSION: &str = "([0-9-]+)"', read("firmware/src/lib.rs"))
+        assert match is not None
+        version = match[1]
+        self.assertIn(f'PROTOCOL_VERSION = "{version}"', read("scripts/test-connection.py"))
+        self.assertIn(f"The server implements MCP `{version}`", read("docs/PROTOCOL.md"))
+        self.assertIn(f"badge/MCP-{version.replace('-', '--')}-", read("README.md"))
+        # Only the HTTP entry points see the headers, and no host build covers the board's.
+        for path in ("firmware/src/mcp/transport/streamable.rs", "relay/src/lib.rs"):
+            self.assertRegex(read(path), r"if let Err\(error\) = (protocol::)?check_http\(", path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

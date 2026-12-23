@@ -1,4 +1,5 @@
 pub mod jsonrpc;
+pub mod protocol;
 pub mod server;
 pub mod tools;
 #[cfg(target_os = "espidf")]

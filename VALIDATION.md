@@ -203,3 +203,19 @@ A source review of the relay, board, companion and scripts, compared with the Fl
 | `make security` | **PASS**: no findings |
 
 **Not run:** the ESP Xtensa and FAP SDK builds, and any physical device. The WiFi reconnection in `main.rs` was checked only against the driver source. The floating-point `sscanf` failure in `ir_tx_raw` was inferred from the firmware's build flags, not reproduced. The host mocks model the firmware; they do not replace a radio or Bluetooth test.
+
+## MCP 2026-07-28 — 2026-12-23
+
+The board and the relay moved from MCP 2025-11-25 to 2026-07-28, following the published specification and its `schema.json`. Earlier sections of this file describe the state before this change.
+
+| Check | Outcome |
+|---|---|
+| `mcp/transport/streamable.rs` compiled unchanged on the host against the real `embedded-svc` 0.29 traits and a stand-in for the ESP HTTP server (scratch harness, not in the repository) | **PASS**: no errors or warnings |
+| 23 checks each against that board server and against the release relay with a WebSocket device around a mock Flipper: the results and most errors validated against the official schema, headers, versions, removed methods, credentials and `Origin` | **PASS**; only the valid tool calls reached the mock device |
+| `scripts/test-connection.py` against both | **PASS** |
+| Claude Code 2.1.282 `mcp list` against both | **PASS**: connected. This covers discovery and the tool list, not a tool call |
+| Copies of the source with one of the six new checks removed (tool name, method and version header, body metadata, relay header check, repeated headers) | **PASS**: each copy fails a test |
+| `make ci` (macOS, Rust 1.100.1, Python 3.12) | **PASS**: 16/16 structural checks; 7,264 codec assertions; 36/36 Rust tests by default and 15/15 relay tests with `tray`; Clippy, rustfmt, ruff and mypy clean; release relay build |
+| `make security` | **PASS**: no findings |
+
+**Not run:** the ESP Xtensa build and any physical device. The stand-in does not model the ESP server's memory or socket limits.

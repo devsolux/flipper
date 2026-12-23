@@ -13,8 +13,9 @@ The supplied earlier inventory identified 47 Flipper source definitions and 62 M
 
 ## MCP
 
-- [Streamable HTTP transport, 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
-- [Lifecycle, 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+- [Streamable HTTP transport, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+- [Versioning and compatibility, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+- [Base protocol: `_meta`, results and error codes, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic)
 
 ## Rust / ESP
 

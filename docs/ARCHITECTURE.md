@@ -2,7 +2,7 @@
 
 ## Data flow
 
-The ESP32-S2 owns the MCP server and physical-device policy. HTTP and WebSocket transports authenticate envelopes, enforce framing/size constraints and deliver JSON-RPC to the same server. The server validates the RPC shape, checks its local enabled flag, selects an exact tool definition, validates arguments, and acquires the relevant adapter without waiting in an unbounded queue. A tool implementation deterministically compiles its structured arguments into the companion's narrow protocol. The Flipper FAP executes native SDK functions and returns a correlated result.
+The ESP32-S2 owns the MCP server and physical-device policy. HTTP and WebSocket transports authenticate envelopes, enforce framing/size constraints and deliver JSON-RPC to the same server. The server validates the RPC shape and the protocol metadata that every request carries, checks its local enabled flag, selects an exact tool definition, validates arguments, and acquires the relevant adapter without waiting in an unbounded queue. A tool implementation deterministically compiles its structured arguments into the companion's narrow protocol. The Flipper FAP executes native SDK functions and returns a correlated result.
 
 There is no AI call inside this execution path. A caller's model may propose a tool invocation; that proposal has no authority over authorization, bounds, state, radio limits or execution guarantees.
 
@@ -10,7 +10,7 @@ There is no AI call inside this execution path. A caller's model may propose a t
 |---|---|---|
 | `security.rs` + fixed registry | Validate local policy, typed arguments, paths and hard limits | Natural-language authorization or dynamically trusting upstream text |
 | MCP core | RPC semantics, tool discovery/calls and common enabled gate | Choosing network destinations or inventing native commands |
-| HTTP / WSS transport | Authentication, envelope delivery and transport limits | Duplicating device policy |
+| HTTP / WSS transport | Authentication, envelope delivery and transport limits; over HTTP also comparing the MCP headers with the body | Duplicating device policy |
 | `FapProtocol` + UART transport | Exclusive framed I/O, correlation, deadlines and uncertainty quarantine | Stock CLI prompt scraping or silent retry |
 | Native FAP | Flipper SDK operations, companion UI and physical configuration handoff | Network authentication, model interpretation or generic C execution |
 | Relay | One authenticated device connection, one outstanding request, correlation, disconnect cleanup, graceful stop and validated restart (optionally from a desktop tray) | Multi-device routing, tool policy, session replay or execution retries |
@@ -30,7 +30,7 @@ The Flipper registry uses a nonblocking mutex acquisition. An overlapping operat
 
 Each Flipper command uses a monotonic positive transaction ID. Only the matching reply can complete it. Partial lines survive read timeouts; oversized/NUL/malformed lines are dropped or cause a fail-closed error. A physical timeout or framing uncertainty quarantines that adapter until restart. A native `CLI_ERR` is an explicit failure and does not itself imply loss of framing synchronization.
 
-The relay remaps client request IDs to unique internal IDs and preserves the original numeric/string ID in the response. It registers pending state before sending. A generation identifier ties cleanup to the exact WebSocket connection, so an old disconnect cannot clear a replacement session. Dropping an in-flight HTTP request, reaching a timeout, or losing the device removes pending state and closes an ambiguous session. Mutating commands are never automatically retried. A board that lost power or WiFi cannot close its connection, so the relay drops a device session after 60 seconds without a received frame; otherwise the stale session would block the board's own reconnection.
+The relay is the only component that sees a remote client's HTTP headers, so it compares them with the body using the same code as the board (`mcp/protocol.rs`) before anything is forwarded. It does not look at tool permissions or arguments. The relay remaps client request IDs to unique internal IDs and preserves the original numeric/string ID in the response. It registers pending state before sending. A generation identifier ties cleanup to the exact WebSocket connection, so an old disconnect cannot clear a replacement session. Dropping an in-flight HTTP request, reaching a timeout, or losing the device removes pending state and closes an ambiguous session. Mutating commands are never automatically retried. A board that lost power or WiFi cannot close its connection, so the relay drops a device session after 60 seconds without a received frame; otherwise the stale session would block the board's own reconnection.
 
 The WiFi driver does not reconnect by itself. The main loop checks the station every 15 seconds and starts a new connection attempt when it is down.
 

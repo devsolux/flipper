@@ -9,11 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.1 — 2026-12-23
 
-Bug-fix, dependency and licensing release. The tool list and the default permissions are unchanged. The UART handshake requires matching versions, so update the firmware and the companion together.
+Bug-fix, dependency and licensing release that also moves to MCP 2026-07-28. The tool list and the default permissions are unchanged. Update the firmware, the companion and the relay together: the UART handshake requires matching versions, and an older relay or board does not speak the new protocol version.
 
 ### Changed
 
-- MCP: `tools/call` now returns rejected argument values as a tool result with `isError: true`, as the 2025-11-25 specification asks, instead of a JSON-RPC error. Unknown or disabled tools and malformed calls remain JSON-RPC errors.
+- **Breaking:** the board and the relay now implement MCP `2026-07-28` and no longer accept `2025-11-25`. Clients that only speak an older version receive an error that names the supported one.
+  - `initialize` and `ping` are gone; `server/discover` is new. Every request names its protocol version and client capabilities in `_meta`.
+  - The `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers are required and must match the body; otherwise the request is rejected with `-32020` before it reaches the device.
+  - Results carry `resultType` and the server's identity; discovery and the tool list also carry cache hints. Unknown methods return HTTP 404.
+  - The project's own error codes moved out of the range that MCP reserves: stopped `-31000`, device offline `-31001`, device busy `-31002`, outcome unknown `-31003` (previously `-32000` to `-32002`). Errors for unreadable requests have no `id` instead of `null`.
+- MCP: `tools/call` now returns rejected argument values as a tool result with `isError: true`, as the specification asks, instead of a JSON-RPC error. Unknown or disabled tools and malformed calls remain JSON-RPC errors.
 - `subghz_tx` no longer advertises Linear: its 10-bit key cannot be written as whole hex digits.
 - Dependencies: every crate is on the latest release its dependents allow (tokio 1.55, hyper 1.13.1, tracing 0.1.45, embuild 0.33.8 and others), with mypy 2.5, ruff 0.17.8 and cosign v3.1.7. The board's managed components move to `espressif/esp_websocket_client` 1.9.0 and `espressif/mdns` 1.16.1. The relay tunnel now ignores the WebSocket component's new start-up events, which would otherwise have ended every session, and gives up on a connection attempt after 60 seconds.
 - Release notes: `scripts/release/notes.sh` builds them from the version's `CHANGELOG.md` section, with a downloads table, a link to the full changelog and verification commands; `draft.sh` uses it, and a release without a changelog section fails. The published v1.0.0 notes were regenerated with it.
