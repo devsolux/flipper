@@ -31,6 +31,7 @@ Flipper MCP lets a trusted MCP client operate a Flipper Zero through a fixed, de
 | **Companion** | [`flipper-app/`](flipper-app/) | Native Flipper FAP: local SD provisioning, versioned UART protocol, native Flipper API handlers |
 | **Relay** | [`relay/`](relay/) | Optional single-device HTTPS-to-WebSocket relay for remote clients; forwards authenticated envelopes and never interprets tools |
 | **Desktop tray** | [`relay/src/tray.rs`](relay/src/tray.rs) | Optional relay front end for the menu bar (macOS) or system tray (Linux): status, **Restart** and **Quit** |
+| **Mac app** | [`relay/src/app.rs`](relay/src/app.rs) | `Flipper MCP.app`: the relay with its tray as an app for the menu bar, installed and updated by SoluxHub |
 
 ## Capabilities
 
@@ -120,6 +121,16 @@ make tray                                                                     # 
 
 The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE` format of [`config/relay.env.example`](config/relay.env.example); without `--env-file` the relay reads the same keys from its environment. The tray is the cargo feature `tray` (menu bar on macOS, StatusNotifierItem on Linux, no GTK). The macOS release binary includes it as `flipper-mcp-relay --tray`, while the static Linux release binaries are headless.
 
+### Mac app
+
+`Flipper MCP.app` is the same relay for Apple silicon. It lives in the menu bar and has no window and no Dock icon.
+
+1. Open it. The first start creates `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by you.
+2. Choose **Open settings file** in the menu, replace the placeholder tokens and save. Until then, the first menu line names what is missing.
+3. Choose **Restart**. The menu now shows the address of the running relay.
+
+SoluxHub installs the app and its updates. Choose **Quit** before an update. The settings file stays. An update replaces the relay, never the firmware on the board. On Linux, and for the command line program, download the new version from the [release page](https://github.com/devsolux/flipper/releases).
+
 ## Make targets
 
 | Target | Purpose |
@@ -129,6 +140,7 @@ The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE`
 | `make audit` | `make security` plus RustSec advisories and a full-severity `trivy` report |
 | `make hooks-install` | Run fast checks before each commit, and `make ci` plus `make security` before each push |
 | `make tray` | Run the relay with its desktop tray using `RELAY_ENV` (default `config/relay.env`) |
+| `make app` | Build `Flipper MCP.app` and its package in `dist/`, signed without a name (Apple silicon) |
 | `make clean` | Remove everything builds and tools generate: `target/`, `build/`, `dist/`, firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches, OS junk |
 | `make clean-all` | `make clean`, plus everything installed for this repository: `.venv`, ESP-IDF (`.embuild`), ESP managed components, Flipper SDK (`.ufbt`), generated `sdkconfig`, the git hooks and the launchd audit agent |
 
@@ -138,9 +150,9 @@ Both keep source, lock files, local configuration (`config/config.txt`, `config/
 
 GitHub Actions runs **no** CI; every gate runs locally. The single [release workflow](.github/workflows/release.yml) runs only on `v*` tags or by hand, on Ubuntu 24.04 LTS and macOS runners. It does the following:
 
-- builds static `x86_64`/`aarch64` Linux musl relays and an Apple-silicon macOS relay with the tray;
-- codesigns and notarizes the macOS build as `com.devsolux.flipper` when Apple credentials are configured, and otherwise signs with Sigstore cosign;
-- writes signed `SHA256SUMS` and creates a **draft** release that a maintainer publishes manually.
+- builds static `x86_64`/`aarch64` Linux musl relays, an Apple-silicon macOS relay with the tray and `Flipper MCP.app` for SoluxHub;
+- signs the Mac programs as `com.devsolux.flipper` with the Developer ID and has Apple notarize them, as far as the secrets allow;
+- signs every file and the list `SHA256SUMS` with Sigstore cosign in every run, and creates a **draft** release that a maintainer publishes manually.
 
 Release notes come from the version's section in [CHANGELOG.md](CHANGELOG.md). Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for verification commands.
 

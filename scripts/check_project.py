@@ -4,6 +4,7 @@
 import ast
 import collections
 import json
+import plistlib
 import re
 import tomllib
 import unittest
@@ -336,6 +337,35 @@ class ProjectChecks(unittest.TestCase):
         # Only the HTTP entry points see the headers, and no host build covers the board's.
         for path in ("firmware/src/mcp/transport/streamable.rs", "relay/src/lib.rs"):
             self.assertRegex(read(path), r"if let Err\(error\) = (protocol::)?check_http\(", path)
+
+    def test_17_mac_app_identity_and_release_signing(self) -> None:
+        info = plistlib.loads(read("scripts/release/Info.plist.in").encode())
+        self.assertEqual(info["CFBundleIdentifier"], APP_ID)
+        self.assertEqual((info["CFBundleName"], info["CFBundleDisplayName"]), (APP_NAME, APP_NAME))
+        self.assertEqual(info["CFBundleExecutable"], "flipper-mcp-relay")
+        self.assertEqual(info["CFBundleShortVersionString"], "@VERSION@")
+        self.assertIs(info["LSUIElement"], True)
+        self.assertIn(f'/{APP_NAME}.app"', read("scripts/release/bundle.sh"))
+        # SoluxHub finds the package by this name.
+        package = read("scripts/release/package.sh")
+        self.assertIn('"$out/Flipper-MCP-$version-macos-arm64.app.tar.gz"', package)
+        # The same five Apple secrets in every DevSolux repository, and no other stored secret.
+        workflow = read(".github/workflows/release.yml")
+        self.assertEqual(
+            set(re.findall(r"secrets\.(\w+)", workflow)),
+            {
+                "APPLE_ID",
+                "APPLE_PASSWORD",
+                "APPLE_TEAM_ID",
+                "APPLE_CERTIFICATE",
+                "APPLE_CERTIFICATE_PASSWORD",
+            },
+        )
+        # Sigstore signs and verifies every file in every run, whatever Apple's signature is.
+        sign = read("scripts/release/sign.sh")
+        self.assertIn('for file in "${files[@]}" SHA256SUMS; do\n  sign_blob "$file"\n', sign)
+        self.assertIn("cosign verify-blob", sign)
+        self.assertIn("has no Sigstore bundle", read("scripts/release/draft.sh"))
 
 
 if __name__ == "__main__":

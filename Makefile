@@ -265,9 +265,11 @@ audit-unschedule:
 	rm -f "$(AUDIT_PLIST)"
 
 # -----------------------------------------------------------------------------
-# Desktop tray and cleanup
+# Desktop tray, Mac app and cleanup
 #   make tray       run the relay with its desktop tray (status, Restart, Quit);
 #                   settings come from RELAY_ENV (copy config/relay.env.example, chmod 600)
+#   make app        build "Flipper MCP.app" and its package for SoluxHub in dist/ (Apple silicon),
+#                   signed without a name; installs nothing
 #   make clean      remove everything builds and tools generate: build output (target/,
 #                   build/), release archives (dist/), firmware/FAP artifacts, caches, OS junk
 #   make clean-all  clean, plus everything installed for this repository: .venv (uv), ESP-IDF
@@ -292,12 +294,21 @@ CLEAN_PRUNE    := \( -path ./.git -o -path ./.venv -o -path ./.embuild -o -path 
 	-o -path ./.ufbt -o -path ./flipper-app/.ufbt -o -path ./managed_components \
 	-o -path ./firmware/managed_components \)
 
-.PHONY: tray clean clean-all
+.PHONY: tray app clean clean-all
 
 tray:
 	@test -f "$(RELAY_ENV)" || { echo "error: $(RELAY_ENV) not found; copy config/relay.env.example, fill it in and chmod 600"; exit 1; }
 	$(CARGO) +stable run --release --locked --package flipper-mcp-relay --features tray -- \
 		--tray --env-file "$(RELAY_ENV)"
+
+app: export RUST_TOOLCHAIN ?= stable
+app: export FEATURES := tray
+app:
+	@set -e; target=aarch64-apple-darwin; version="$$(scripts/release/version.sh)"; \
+	binary="$$(scripts/release/build-relay.sh $$target)"; \
+	app="$$(scripts/release/bundle.sh "$$binary" "$$version" dist)"; \
+	scripts/release/apple.sh adhoc "$$app"; \
+	scripts/release/package.sh "$$app" $$target "$$version" dist
 
 clean:
 	rm -rf $(CLEAN_DIRS) $(CLEAN_FILES)

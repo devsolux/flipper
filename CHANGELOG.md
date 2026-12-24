@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-## 1.0.1 — 2026-12-23
+## 1.0.1 — 2026-12-24
 
-Bug-fix, dependency and licensing release that also moves to MCP 2026-07-28. The tool list and the default permissions are unchanged. Update the firmware, the companion and the relay together: the UART handshake requires matching versions, and an older relay or board does not speak the new protocol version.
+Bug-fix, dependency and licensing release that also moves to MCP 2026-07-28 and adds a Mac app. The tool list and the default permissions are unchanged. Update the firmware, the companion and the relay together: the UART handshake requires matching versions, and an older relay or board does not speak the new protocol version.
+
+### Added
+
+- `Flipper MCP.app`, the relay as an app for the menu bar on Macs with Apple silicon. It creates its settings file `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by its owner. The menu names missing settings and has a new item, **Open settings file**. SoluxHub installs and updates the app from the new release file `Flipper-MCP-X.Y.Z-macos-arm64.app.tar.gz`; the command line archives and their names stay. `make app` builds it locally.
 
 ### Changed
 
+- Releases: Sigstore signs every file and `SHA256SUMS` in every run and verifies each bundle right away, also when Apple signed the Mac programs. A file without a bundle stops the draft.
+- Releases: the Apple secrets are now `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`, `APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD`. They replace the App Store Connect key, `APPLE_CERTIFICATE_P12_BASE64` and `APPLE_SIGNING_IDENTITY`. With the certificate alone, the Mac programs are signed but not notarized; without it, they are signed without a name. Half a set stops the run.
+- Relay: the error for unusable tokens names the settings concerned.
 - **Breaking:** the board and the relay now implement MCP `2026-07-28` and no longer accept `2025-11-25`. Clients that only speak an older version receive an error that names the supported one.
   - `initialize` and `ping` are gone; `server/discover` is new. Every request names its protocol version and client capabilities in `_meta`.
   - The `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers are required and must match the body; otherwise the request is rejected with `-32020` before it reaches the device.
@@ -39,6 +46,7 @@ Bug-fix, dependency and licensing release that also moves to MCP 2026-07-28. The
 - Relay: a board that disappeared without closing its connection stayed "connected" and blocked its own reconnection. The relay now drops a device after 60 seconds of silence.
 - The board's relay reconnect delay stayed at 60 seconds after the first few disconnects; a working session now resets it to 2 seconds.
 - The relay rejects device IDs with a leading or trailing `-`, which no board can use.
+- Relay tray: a quit request from macOS, for example at logout, ended the process at once. It now lets the admitted request finish like **Quit** does.
 - `scripts/release/build-relay.sh` failed with macOS's bash 3.2 when `FEATURES` was not set.
 - `LICENSE` again includes `Copyright (c) 2026 Rooster Coop LLC`, the notice of the upstream [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp) project. The 1.0.0 source and release archives omitted it.
 

@@ -219,3 +219,23 @@ The board and the relay moved from MCP 2025-11-25 to 2026-07-28, following the p
 | `make security` | **PASS**: no findings |
 
 **Not run:** the ESP Xtensa build and any physical device. The stand-in does not model the ESP server's memory or socket limits.
+
+## Mac app and release signing — 2026-12-24
+
+`Flipper MCP.app` was added for SoluxHub, and the release workflow moved to the five Apple secrets that every DevSolux repository uses, with Sigstore for every file in every run. All tests ran on macOS 27.3.1 (Apple silicon) with a temporary `HOME` and dummy tokens. Nothing was installed, published or released.
+
+| Check | Outcome |
+|---|---|
+| `make app`, then SoluxHub's own package check with bundle ID, version and repository | **PASS**: accepted once cosign signs it. The only thing it misses is the Sigstore bundle, which exists only in the workflow |
+| First start without a settings file, from the packed app | **PASS**: `relay.env` created from the example with mode `600`, its folder with `700`; the menu names both missing tokens; the app writes nothing into its bundle |
+| **Quit** in the menu, a quit request from macOS and `SIGTERM`, each while a mock board still worked on a request | **PASS**: the client got its answer after 3 to 5 seconds, then the process ended with exit 0. No process and no open port remained, and no token was in the log |
+| The menu items were triggered through AppKit by a test library loaded into the app (scratch harness, not in the repository), not with the mouse. The call to the text editor was recorded, not run | **PASS** |
+| Opened with `open`; hardened runtime (signed without a name); settings file readable by others | **PASS**: starts and quits; the relay refuses the file and the menu says why |
+| Arguments, a link to the program in the bundle, and the plain binary | **PASS**: command line behavior as before |
+| Every `run:` block of `release.yml` from the version check to the draft, with stand-ins for `cosign`, `gh`, `security`, `xcrun` and the secrets | **PASS** for the three signing cases, an Apple ID without a certificate, and refreshing a draft. Half a login, half a certificate, an unreadable certificate, no valid identity, the wrong team, a refusal by Apple, a permanent Sigstore failure and a published release each stop the run |
+| `scripts/release/apple.sh sign` with the real `security` and `codesign` and a self-made certificate, in a temporary keychain | **PASS**: refused as untrusted; with that question skipped, signed with hardened runtime and timestamp and then refused because of the team. The keychain was removed again |
+| The previous relay with `--tray`, asked by macOS to quit while a request ran | It ended at once and the client lost its answer, which confirms the fix |
+| `make ci` (macOS, Rust 1.100.1, Python 3.12) | **PASS**: 17/17 structural checks; 7,264 codec assertions; 36/36 Rust tests by default and 17/17 relay tests with `tray`; Clippy, rustfmt, ruff and mypy clean; release relay build |
+| `make security` | **PASS**: no findings |
+
+**Not run:** the workflow on GitHub; a real Developer ID signature, notarization and ticket; real cosign signing; installation and an update through SoluxHub; macOS 11, which `Info.plist` names because the program is built for it; the Linux tray build. The app icon comes from a 256-pixel image, while Apple's largest size is 1024 pixels.

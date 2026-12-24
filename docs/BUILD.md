@@ -51,6 +51,7 @@ GitHub Actions runs no CI, tests or scans for this repository; there are no `sch
 | `make hooks-install` | `pre-commit` hooks from `.pre-commit-config.yaml`: gitleaks on staged changes, rustfmt, shellcheck and `make test-static` before each commit; `make ci` and `make security` before each push |
 | `make audit-schedule` | optional per-user launchd agent `com.devsolux.flipper.audit` running `make audit` weekly; `make audit-unschedule` removes it |
 | `make tray` | runs the relay with its desktop tray from `RELAY_ENV` (default `config/relay.env`); see [Optional relay](#optional-relay) |
+| `make app` | builds `Flipper MCP.app` and `Flipper-MCP-X.Y.Z-macos-arm64.app.tar.gz` in `dist/` with the release scripts, signed without a name; needs a Mac with Apple silicon and installs nothing |
 | `make clean` | removes build output (`target/`, `build/`), release archives (`dist/`, `flipper-app/dist/`), firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches (`.ruff_cache`, `.mypy_cache`, `.pytest_cache`, `__pycache__`, `*.pyc`, coverage) and OS junk; installed trees are left for `make clean-all` |
 | `make clean-all` | `make clean`, plus `.venv`, ESP-IDF installs (`.embuild`), ESP managed components, local Flipper SDK installs (`.ufbt`), generated `sdkconfig` files, the `make hooks-install` git hooks and the `make audit-schedule` launchd agent. Both targets keep source, lock files, local configuration and logs, and never touch shared per-user toolchains |
 
@@ -60,19 +61,32 @@ The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) is the only workflow. It runs on a `v*` tag push or a manual `workflow_dispatch`, never on branch pushes, pull requests or schedules, and only after `make ci && make security` have passed locally (the pre-push hook runs both).
 
-1. **Check version:** the tag must equal `v` + `[workspace.package].version`.
-2. **Build:** locked release builds of the relay with Rust 1.100.1: static, headless `x86_64-unknown-linux-musl` (`ubuntu-24.04`) and `aarch64-unknown-linux-musl` (`ubuntu-24.04-arm`), and `aarch64-apple-darwin` with the desktop tray (`FEATURES=tray`, `macos-26`). Firmware and the FAP are not built or released (see the release checks below).
-3. **Sign the macOS build** in the `apple-signing` environment. If all six secrets below are set, the binary is codesigned with a Developer ID certificate (hardened runtime, identifier `com.devsolux.flipper`) and the zip is notarized. If all are empty, it falls back to cosign. A partial set fails the run.
-4. **Checksums and cosign:** `SHA256SUMS` covers every archive. Sigstore cosign (keyless, GitHub OIDC; installed by `sigstore/cosign-installer`) signs `SHA256SUMS` and every archive without an Apple signature, writing `<file>.sigstore.json` bundles. The public Sigstore log occasionally answers HTTP 5xx, so each signature is retried up to four times with linear backoff (`SIGN_ATTEMPTS`, `SIGN_BACKOFF_SECONDS`). A retry only adds another transparency-log entry.
-5. **Draft release:** tag runs create or refresh a **draft** GitHub release. `scripts/release/notes.sh` writes its notes: a downloads table, the `## X.Y.Z` section of `CHANGELOG.md` (a missing section fails the run), a link to the full changelog and verification commands. Preview them locally with the same environment variables. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
+1. **Check version and signing:** the tag must equal `v` + `[workspace.package].version`. `scripts/release/choose-signing.sh` decides once how the Mac programs are signed (table below). Half a set of secrets fails the run here and names what is missing.
+2. **Build:** locked release builds of the relay with Rust 1.100.1: static, headless `x86_64-unknown-linux-musl` (`ubuntu-24.04`) and `aarch64-unknown-linux-musl` (`ubuntu-24.04-arm`), and `aarch64-apple-darwin` with the desktop tray (`FEATURES=tray`, `macos-26`). `scripts/release/bundle.sh` puts the macOS build into `Flipper MCP.app` with `Info.plist`, `LICENSE` and an icon made from `assets/flipper.png`. Firmware and the FAP are not built or released (see the release checks below).
+3. **Sign the Mac programs:** `scripts/release/apple.sh` signs the command line program and the app with the identifier `com.devsolux.flipper` and checks the result, including the team. A problem with the certificate fails the run; it never falls back to a weaker signature. The app is packed last, so the package holds Apple's ticket.
+4. **Checksums and cosign:** `SHA256SUMS` covers every archive. In every run, Sigstore cosign (keyless, GitHub OIDC; installed by `sigstore/cosign-installer`) signs each archive and `SHA256SUMS`, writes `<file>.sigstore.json` bundles and verifies each against this workflow. SoluxHub accepts the app only with its bundle, also when Apple signed it. The public Sigstore log occasionally answers HTTP 5xx, so each signature is retried up to four times with linear backoff (`SIGN_ATTEMPTS`, `SIGN_BACKOFF_SECONDS`). A retry only adds another transparency-log entry.
+5. **Draft release:** tag runs create or refresh a **draft** GitHub release. A file without its bundle fails the run. `scripts/release/notes.sh` writes its notes: a downloads table, the `## X.Y.Z` section of `CHANGELOG.md` (a missing section fails the run), a link to the full changelog and verification commands. Preview them locally with the same environment variables. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
+
+| Secrets that are set | Mac programs |
+|---|---|
+| Certificate and Apple ID | Developer ID, hardened runtime, notarized by Apple, ticket stapled to the app |
+| Certificate only | Developer ID, hardened runtime, not notarized |
+| No certificate | signed without a name (`-`); the Sigstore bundle alone proves the origin |
 
 | Secret (`apple-signing` environment) | Content |
 |---|---|
-| `APPLE_CERTIFICATE_P12_BASE64` | Developer ID Application certificate + key, `.p12`, base64 |
+| `APPLE_ID` | Apple ID that submits to Apple's notary service |
+| `APPLE_PASSWORD` | App-specific password of that Apple ID |
+| `APPLE_TEAM_ID` | Team ID, `BJN7MCFNM8` |
+| `APPLE_CERTIFICATE` | Developer ID Application certificate + key, `.p12`, base64. The signing identity comes from it |
 | `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12` |
-| `APPLE_SIGNING_IDENTITY` | For example `Developer ID Application: Name (TEAMID)` |
-| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | App Store Connect API key for `notarytool` |
-| `APPLE_API_KEY_P8_BASE64` | That API key's `.p8`, base64 |
+
+| Release file | For |
+|---|---|
+| `Flipper-MCP-X.Y.Z-macos-arm64.app.tar.gz` | SoluxHub, which installs and updates `Flipper MCP.app`. The app has no updater of its own |
+| `flipper-mcp-relay-X.Y.Z-aarch64-apple-darwin.zip` | the command line program on a Mac |
+| `flipper-mcp-relay-X.Y.Z-{x86_64,aarch64}-unknown-linux-musl.tar.gz` | servers |
+| `SHA256SUMS` and one `<file>.sigstore.json` per file | verification |
 
 Verify a download with `sha256sum --check --ignore-missing SHA256SUMS`, then:
 
@@ -114,7 +128,9 @@ make tray                                            # desktop tray: status, Res
 target/release/flipper-mcp-relay --env-file config/relay.env   # headless server
 ```
 
-Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the settings before it touches the running relay; invalid settings keep the current relay. If the new address cannot be bound once the old relay stopped, the tray shows the error and a headless relay exits non-zero. Quit (the tray item, `SIGINT` or `SIGTERM`) refuses new requests and device sessions, lets the admitted request finish (bounded by its 45-second timeout), then closes the tunnel. Neither action cancels early or retries.
+Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the settings before it touches the running relay; invalid settings keep the current relay. If the new address cannot be bound once the old relay stopped, the tray shows the error and a headless relay exits non-zero. Quit (the tray item, a quit request from macOS, `SIGINT` or `SIGTERM`) refuses new requests and device sessions, lets the admitted request finish (bounded by its 45-second timeout), then closes the tunnel. Neither action cancels early or retries.
+
+`Flipper MCP.app` runs the same relay from the menu bar. Opened without arguments, it reads `~/Library/Application Support/com.devsolux.flipper/relay.env` and creates it from the example, with mode `600`, when it is missing. The menu then names the settings that still hold a placeholder. **Open settings file** opens it in the text editor, and **Restart** applies the changes. Started with arguments, through a link or outside a bundle, the program is the command line relay.
 
 The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static musl release binaries, leave the feature off.
 
