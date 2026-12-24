@@ -1,57 +1,46 @@
-# Local-first git gates; GitHub Actions runs no CI for this repository.
-# Every hook calls a locally installed tool (language: system): nothing is
-# downloaded and nothing flashes, publishes or deploys. Install: make hooks-install
-default_install_hook_types: [pre-commit, pre-push]
+# The Git hook of this repository, installed by `make setup`. It formats and lints the changed files
+# and looks for secrets, in seconds: no tests, no builds and no network. The full checks run once
+# before a release (`make release-check`), not for a commit or a push.
+# Every hook calls a locally installed tool (language: system), so nothing is downloaded.
+default_install_hook_types: [pre-commit]
 default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
-      # --- pre-commit: fast checks -------------------------------------------
       - id: gitleaks
         name: gitleaks (staged changes)
-        entry: gitleaks git --pre-commit --staged --redact -v
+        entry: gitleaks git --pre-commit --staged --redact -v .
         language: system
         pass_filenames: false
+        always_run: true
       - id: rustfmt
-        name: rustfmt check (make fmt-check)
-        entry: make fmt-check
+        name: rustfmt
+        entry: make fmt
         language: system
         types: [rust]
         pass_filenames: false
-      - id: py-lint
-        name: ruff + mypy (make py-lint)
-        entry: make py-lint
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --frozen --offline ruff check --force-exclude
         language: system
         types: [python]
-        pass_filenames: false
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen --offline ruff format --force-exclude
+        language: system
+        types: [python]
       - id: shellcheck
         name: shellcheck
         entry: shellcheck
         language: system
         types: [shell]
-      - id: static-checks
-        name: structural checks + C codec sanitizer tests (make test-static)
-        entry: make test-static
-        language: system
-        pass_filenames: false
-      - id: workflow-lint
-        name: actionlint + zizmor (release workflows only)
-        entry: make workflow-lint
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
         language: system
         files: ^\.github/workflows/
-        pass_filenames: false
-      # --- pre-push: replaces GitHub branch/PR checks --------------------------
-      - id: local-ci
-        name: make ci (rustfmt, ruff/mypy, tests, Clippy, relay build)
-        entry: make ci
+      - id: zizmor
+        name: zizmor
+        entry: zizmor --offline --persona auditor
         language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: local-security
-        name: make security (gitleaks history, trivy, workflow lint)
-        entry: make security
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
+        files: ^\.github/workflows/

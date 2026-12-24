@@ -1,7 +1,6 @@
 # Flipper MCP. Version truth is [workspace.package].version in Cargo.toml.
 APP_NAME ?= Flipper MCP
 APP_ID   ?= com.devsolux.flipper
-VERSION  ?= 1.0.1
 
 # -----------------------------------------------------------------------------
 # GitHub — CLI auth, local repo init, gh repo create, push (override as needed)
@@ -167,12 +166,14 @@ github-bootstrap:
 	@$(MAKE) github-verify
 
 # -----------------------------------------------------------------------------
-# Local CI and security gates. GitHub Actions runs no CI for this repository.
-#   make ci        rustfmt + ruff/mypy checks, structural + C sanitizer tests, Rust tests,
-#                  Clippy (-D warnings), relay build
-#   make security  gitleaks (git history), trivy fs (HIGH/CRITICAL), workflow linters
-#   make audit     security + RustSec advisories + full-severity trivy report
-# None of these targets flashes hardware, publishes, deploys, commits or pushes.
+# Local checks. GitHub Actions only releases; it runs none of these.
+#   make ci             formatting, linting, type checks, all tests and a relay build
+#   make security       secrets in the Git history, vulnerabilities, misconfigurations, workflow linters
+#   make audit          known advisories (fails), outdated dependencies and actions (reported)
+#   make release-check  all of the above once for one commit, then version, changelog and release tests
+#   make release-tag    tag that commit; refuses without a passed release-check
+# They run before a release or when the owner asks for one by name, never for a commit or a push.
+# None of them flashes hardware, publishes, deploys, commits or pushes.
 # -----------------------------------------------------------------------------
 
 # Homebrew's keg-only rustup keeps its `+toolchain` proxies off PATH, where a
@@ -184,14 +185,15 @@ endif
 # make 3.81 resolves directly executed recipe commands with its original PATH.
 CARGO ?= $(if $(RUSTUP_PROXY_DIR),$(RUSTUP_PROXY_DIR)/cargo,cargo)
 
-TRIVY_SEVERITY ?= HIGH,CRITICAL
-TRIVY_FLAGS    ?= --skip-dirs target --skip-dirs firmware/.embuild
-WORKFLOWS      := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
+# Trivy also searches folders that Git ignores: build output, environments and installed SDKs.
+TRIVY_FLAGS := $(addprefix --skip-dirs ,target build dist .venv .embuild firmware/.embuild .ufbt \
+	flipper-app/.ufbt flipper-app/dist managed_components firmware/managed_components)
+WORKFLOWS   := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 
 need = @command -v $(1) >/dev/null 2>&1 || { echo "error: $(1) is required for make $@"; exit 1; }
 
-.PHONY: ci test-static fmt fmt-check py-lint security secrets vuln workflow-lint audit \
-	hooks-install hooks-check audit-schedule audit-unschedule
+.PHONY: ci test-static fmt fmt-check py-lint shell-lint security secrets vuln workflow-lint audit \
+	release-check release-tag test-release setup hooks-install hooks-check audit-schedule audit-unschedule
 
 test-static:
 	./scripts/test.sh --static
@@ -202,14 +204,18 @@ fmt:
 fmt-check:
 	$(CARGO) +stable fmt --all -- --check
 
-# Python helper scripts: ruff + strict mypy from the uv dev group (pyproject.toml).
+# Python helper scripts and tests: ruff + strict mypy from the uv dev group (pyproject.toml).
 py-lint:
 	$(call need,uv)
 	uv run --locked ruff check
 	uv run --locked ruff format --check
 	uv run --locked mypy
 
-ci: fmt-check py-lint
+shell-lint:
+	$(call need,shellcheck)
+	shellcheck scripts/*.sh scripts/release/*.sh tests/stand-ins/apple tests/stand-ins/cosign
+
+ci: fmt-check py-lint shell-lint
 	./scripts/test.sh
 	./scripts/build-relay.sh
 
@@ -219,28 +225,60 @@ secrets:
 
 vuln:
 	$(call need,trivy)
-	trivy fs --exit-code 1 --severity $(TRIVY_SEVERITY) $(TRIVY_FLAGS) .
+	trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 $(TRIVY_FLAGS) .
 
+# Both linters fail without workflows.
 workflow-lint:
-	@if [ -z "$(WORKFLOWS)" ]; then \
-		echo "No GitHub workflows present; nothing for actionlint/zizmor to check."; \
-	else \
-		actionlint $(WORKFLOWS) && \
-		GH_TOKEN="$${GH_TOKEN:-$$(gh auth token 2>/dev/null)}" zizmor --persona auditor $(WORKFLOWS); \
-	fi
+ifneq ($(WORKFLOWS),)
+	$(call need,actionlint)
+	$(call need,zizmor)
+	$(call need,gh)
+	actionlint
+	@echo "zizmor --persona auditor .github/workflows"; \
+	GH_TOKEN="$${GH_TOKEN:-$$(gh auth token)}" zizmor --persona auditor .github/workflows
+endif
 
 security: secrets vuln workflow-lint
 
-audit: security
-	@test -f Cargo.lock || { echo "error: Cargo.lock is missing; run make ci first"; exit 1; }
+# Fails for a known vulnerability of any severity. Outdated versions are only listed.
+audit:
 	$(call need,cargo-audit)
+	$(call need,uv)
+	$(call need,trivy)
+	$(call need,gh)
 	$(CARGO) audit
-	trivy fs --exit-code 0 $(TRIVY_FLAGS) .
+	uv audit --locked --preview-features audit-command
+	trivy fs --scanners vuln --exit-code 1 $(TRIVY_FLAGS) .
+	$(CARGO) +stable update --dry-run --verbose
+	uv tree --locked --outdated --depth 1
+	./scripts/outdated-actions.sh
 
-# Git gates from .pre-commit-config.yaml: pre-commit = fast checks, pre-push = ci + security.
+# The release scripts and every `run:` step of the release workflow, with stand-ins for Apple's
+# tools, cosign, gh and the secrets.
+test-release:
+	$(call need,uv)
+	uv run --locked python tests/test_release.py
+
+release-check:
+	./scripts/release/gate.sh begin
+	$(MAKE) --no-print-directory ci
+	$(MAKE) --no-print-directory security
+	$(MAKE) --no-print-directory audit
+	$(MAKE) --no-print-directory test-release
+	./scripts/release/gate.sh pass
+
+release-tag:
+	./scripts/release/gate.sh tag
+
+# Once per clone: the Python tools and the Git hook, which a clone does not contain.
+setup: hooks-install
+	$(call need,uv)
+	uv sync --locked
+
+# The pre-commit hook of .pre-commit-config.yaml. There is no pre-push hook.
 hooks-install:
 	$(call need,pre-commit)
-	pre-commit install --hook-type pre-commit --hook-type pre-push
+	pre-commit install
 
 hooks-check:
 	pre-commit run --all-files
@@ -268,13 +306,13 @@ audit-unschedule:
 # Desktop tray, Mac app and cleanup
 #   make tray       run the relay with its desktop tray (status, Restart, Quit);
 #                   settings come from RELAY_ENV (copy config/relay.env.example, chmod 600)
-#   make app        build "Flipper MCP.app" and its package for SoluxHub in dist/ (Apple silicon),
-#                   signed without a name; installs nothing
+#   make app        build, pack and check the Mac files of a release in dist/<target>/, signed
+#                   without a name; installs nothing. A version change needs make clean first
 #   make clean      remove everything builds and tools generate: build output (target/,
 #                   build/), release archives (dist/), firmware/FAP artifacts, caches, OS junk
 #   make clean-all  clean, plus everything installed for this repository: .venv (uv), ESP-IDF
 #                   (.embuild), ESP managed components, Flipper SDK (.ufbt), generated
-#                   sdkconfig, the git hooks from make hooks-install and the launchd agent
+#                   sdkconfig, the git hook from make setup and the launchd agent
 #                   from make audit-schedule
 # Both keep source, lock files (Cargo.lock, uv.lock, ESP dependencies.lock), local
 # configuration (config/config.txt, config/relay.env, .env) and logs. Shared per-user
@@ -301,14 +339,22 @@ tray:
 	$(CARGO) +stable run --release --locked --package flipper-mcp-relay --features tray -- \
 		--tray --env-file "$(RELAY_ENV)"
 
+# TARGET=macos-x86_64 builds for Intel Macs; the result is checked, but starts only on such a Mac.
 app: export RUST_TOOLCHAIN ?= stable
 app: export FEATURES := tray
+app: TARGET ?= macos-aarch64
 app:
-	@set -e; target=aarch64-apple-darwin; version="$$(scripts/release/version.sh)"; \
-	binary="$$(scripts/release/build-relay.sh $$target)"; \
-	app="$$(scripts/release/bundle.sh "$$binary" "$$version" dist)"; \
-	scripts/release/apple.sh adhoc "$$app"; \
-	scripts/release/package.sh "$$app" $$target "$$version" dist
+	@set -e; version="$$(scripts/release/version.py)"; work=build/$(TARGET); out=dist/$(TARGET); \
+	case "$(TARGET)" in \
+		macos-aarch64) triple=aarch64-apple-darwin ;; \
+		macos-x86_64) triple=x86_64-apple-darwin ;; \
+		*) echo "error: TARGET is macos-aarch64 or macos-x86_64"; exit 1 ;; \
+	esac; \
+	binary="$$(scripts/release/build-relay.sh $$triple)"; \
+	mkdir -p "$$work"; cp "$$binary" "$$work/flipper-mcp-relay"; \
+	app="$$(scripts/release/bundle.sh "$$work/flipper-mcp-relay" "$$version" "$$work")"; \
+	scripts/release/apple.sh release adhoc "$$app" "$$work/flipper-mcp-relay" $(TARGET) "$$version" "$$out"; \
+	scripts/release/check-packages.sh $(TARGET) "$$version" adhoc "$$out"
 
 clean:
 	rm -rf $(CLEAN_DIRS) $(CLEAN_FILES)
@@ -321,16 +367,14 @@ clean:
 clean-all: clean
 	rm -rf $(INSTALLED_DIRS) $(GENERATED)
 	@if command -v pre-commit >/dev/null 2>&1; then \
-		pre-commit uninstall --hook-type pre-commit --hook-type pre-push; \
+		pre-commit uninstall --hook-type pre-commit; \
 	else \
-		hooks="$$(git rev-parse --git-path hooks 2>/dev/null)"; \
-		for hook in pre-commit pre-push; do \
-			if [ -n "$$hooks" ] && [ -f "$$hooks/$$hook" ] && grep -q "pre-commit.com" "$$hooks/$$hook"; then \
-				rm -f "$$hooks/$$hook" && echo "Removed the $$hook git hook"; \
-			fi; \
-		done; \
+		hook="$$(git rev-parse --git-path hooks 2>/dev/null)/pre-commit"; \
+		if [ -f "$$hook" ] && grep -q "pre-commit.com" "$$hook"; then \
+			rm -f "$$hook" && echo "Removed the pre-commit git hook"; \
+		fi; \
 	fi
 	@if [ -f "$(AUDIT_PLIST)" ]; then $(MAKE) --no-print-directory audit-unschedule; fi
 	@echo "Removed installed environments, SDKs, managed components, git hooks and the audit agent."
-	@echo "Kept lock files and local configuration. Restore with: uv sync, ./scripts/build.sh,"
-	@echo "ufbt, make hooks-install, make audit-schedule."
+	@echo "Kept lock files and local configuration. Restore with: make setup, ./scripts/build.sh,"
+	@echo "ufbt, make audit-schedule."

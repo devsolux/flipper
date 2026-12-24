@@ -1,2 +1,2 @@
-# The public sample nonce from RFC 6455 in a relay test; not a credential.
+# The public sample nonce from RFC 6455 in a relay test; not a credential. Next review: 2027-06-24.
 3228638c9a9fd5aa7fcce2c876c5f5afcc9cb048:relay/src/lib.rs:generic-api-key:608

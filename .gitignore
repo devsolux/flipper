@@ -1,5 +1,6 @@
 /target/
 **/target/
+/build/
 **/.embuild/
 **/.venv/
 .ruff_cache/

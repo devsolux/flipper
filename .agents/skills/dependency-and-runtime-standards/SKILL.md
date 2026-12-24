@@ -64,16 +64,22 @@ Node 24 APIs (`fetch`, `fs.rm`, `fs.glob`, `--env-file`, `node:test`) over packa
   `gh api repos/OWNER/REPO/git/ref/tags/TAG`, dereferencing annotated tags through `git/tags/SHA`.
 - Prefer runner-provided tools over third-party actions (rustup, `gh`, `codesign`, `xcrun`).
   Pin tool versions too (workflow `env:` `RUST_TOOLCHAIN`, `COSIGN_RELEASE`).
-- Linux jobs run on Ubuntu 24.04 LTS (`ubuntu-24.04`, `ubuntu-24.04-arm`); the structural check
-  rejects other Ubuntu labels. If a label is ever newer than actionlint knows, declare it in
-  `.github/actionlint.yaml` and remove it once actionlint does.
-- Keep logic in `scripts/release/*.sh` (shellcheck-able, runnable locally); pass `${{ }}` values
-  via `env:` and never interpolate them into `run:`.
-- Keep `permissions: contents: read` at the top. Grant write scopes per job, only `contents`
-  (draft release) and `id-token` (Sigstore). Use `persist-credentials: false`, a `concurrency`
-  group, and no caches in release jobs.
-- Verify with `make workflow-lint` (actionlint + `zizmor --persona auditor`, online audits)
-  and the structural check.
+- Runners have fixed names, never `-latest`: `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26` and
+  `macos-26-intel`. The structural check rejects others. If a label is ever newer than
+  actionlint knows, declare it in `.github/actionlint.yaml` and remove it once actionlint does.
+- Keep logic in `scripts/release/` (lintable, runnable locally); pass `${{ }}` values via `env:`
+  and never interpolate them into `run:`. `sign` and `publish` are the exception: they have
+  write permissions, so their steps stay in the workflow and run no code from the repository.
+- Keep `permissions: contents: read` at the top. Only `sign` gets `id-token` and `attestations`,
+  only `publish` gets `contents`. Use `persist-credentials: false`, `timeout-minutes` and a
+  `concurrency` group.
+- Only `build` uses a cache. A dry run on the default branch saves it before anything is signed;
+  a run for a tag only restores it.
+- When `RUST_TOOLCHAIN` changes, `RUST_MANIFEST_SHA256` changes with it: the SHA-256 of
+  `https://static.rust-lang.org/dist/channel-rust-VERSION.toml`.
+- Verify with `make workflow-lint` (actionlint + `zizmor --persona auditor`, online audits),
+  `make test-release` and `./scripts/test.sh --static`. `scripts/outdated-actions.sh` lists
+  actions and tools with a newer release.
 
 ## Cargo lints and dependency hygiene
 
@@ -113,7 +119,8 @@ Node 24 APIs (`fetch`, `fs.rm`, `fs.glob`, `--env-file`, `node:test`) over packa
    (`target_directory`, `build_directory`) or `--message-format=json`.
 8. **Regenerate locks**: `cargo generate-lockfile`, `cargo metadata --format-version 1 >/dev/null`,
    `uv lock` / `uv sync`. Commit `Cargo.lock` and `uv.lock` once reviewed; never fabricate them.
-9. **Verify** before claiming success: `make ci` (rustfmt, ruff + strict mypy, structural and
-   C sanitizer tests, `cargo test --workspace`,
-   `cargo clippy --workspace --all-targets -- -D warnings`, relay build) and `make security`
-   (`make audit` adds RustSec advisories). Record what ran and what could not run in `VALIDATION.md`.
+9. **Verify** the part you changed: for crates `make fmt`, `./scripts/test.sh` and
+   `./scripts/build-relay.sh`; for Python tools `make py-lint`; for known vulnerabilities in a
+   changed lock file `cargo audit` or `uv audit --locked --preview-features audit-command`. The
+   full checks run only before a release (`AGENTS.md`). Record what ran and what could not run
+   in `VALIDATION.md`.

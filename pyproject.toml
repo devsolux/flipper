@@ -1,4 +1,4 @@
-# Host helper scripts only (stdlib, no runtime dependencies); not a distributable package.
+# Host helper scripts and tests (stdlib, no runtime dependencies); not a distributable package.
 # Dev tools: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`.
 [project]
 name = "flipper-mcp-scripts"
@@ -10,14 +10,14 @@ dependencies = []
 
 [tool.ruff]
 line-length = 100
-include = ["scripts/*.py"]
+include = ["scripts/**/*.py", "tests/*.py", "tests/stand-ins/gh"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["scripts"]
+files = ["scripts", "tests", "tests/stand-ins/gh"]
 
 [dependency-groups]
 dev = [

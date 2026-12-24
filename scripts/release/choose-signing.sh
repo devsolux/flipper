@@ -1,31 +1,58 @@
 #!/usr/bin/env bash
-# Decides once how the Mac programs are signed. Only whether a secret is set reaches this step,
-# never its value.
-#   notarized    Apple ID and certificate: Developer ID, notarized by Apple
-#   certificate  certificate only: Developer ID, not notarized
-#   cosign       no certificate: signed without a name
-# Sigstore signs every file in all three cases. Half a set stops the run.
+# Decide once how each platform is signed and write the plan into the job summary. This step learns
+# only whether a secret is set ("true" or "false"), never its value.
+#   macos=notarized     Developer ID and notarized, with the credentials that `notary` names:
+#                       notary=apple-id or notary=api-key
+#   macos=developer-id  Developer ID, not notarized
+#   macos=adhoc         no certificate: signed without a name
+# Half a set of secrets stops the run.
 set -euo pipefail
-login=$(( HAS_APPLE_ID + HAS_APPLE_PASSWORD + HAS_APPLE_TEAM_ID ))
-if (( login != 0 && login != 3 )); then
-  echo "::error::Set all of APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID, or none of them"
-  exit 1
-fi
-if (( HAS_APPLE_CERTIFICATE != HAS_APPLE_CERTIFICATE_PASSWORD )); then
-  echo "::error::Set both APPLE_CERTIFICATE and APPLE_CERTIFICATE_PASSWORD, or none of them"
-  exit 1
-fi
-if (( login == 3 && HAS_APPLE_CERTIFICATE )); then
-  macos=notarized
-elif (( HAS_APPLE_CERTIFICATE )); then
-  macos=certificate
-  echo "::warning::APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID are not set: the Mac programs are signed with the certificate, but not notarized"
-else
-  macos=cosign
-  echo "::warning::APPLE_CERTIFICATE is not set: the Mac programs are signed without a name, and their Sigstore bundles are the only proof of origin"
-  if (( login == 3 )); then
-    echo "::warning::APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID go unused: Apple notarizes only programs signed with the Developer ID certificate in APPLE_CERTIFICATE"
+
+# all_set NAME...: whether all of these secrets are set. Some without the others is an error.
+all_set() {
+  local name flag set=0 missing=()
+  for name in "$@"; do
+    flag="HAS_$name"
+    if [[ "${!flag:?}" == true ]]; then set=$(( set + 1 )); else missing+=("$name"); fi
+  done
+  if (( set > 0 && set < $# )); then
+    echo "::error::Not set: ${missing[*]}. Set all of $*, or none of them" >&2
+    exit 1
   fi
+  (( set == $# ))
+}
+
+certificate=no apple_id=no api_key=no
+if all_set APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD; then certificate=yes; fi
+if all_set APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; then apple_id=yes; fi
+if all_set APPLE_API_KEY APPLE_API_ISSUER APPLE_API_PRIVATE_KEY; then api_key=yes; fi
+
+notary=none
+if [[ "$certificate" == no ]]; then
+  macos=adhoc
+  how="signed without a name (no APPLE_CERTIFICATE)"
+  echo "::warning::APPLE_CERTIFICATE is not set: the Mac programs are signed without a name"
+  if [[ "$apple_id" == yes || "$api_key" == yes ]]; then
+    echo "::warning::The credentials for Apple's notary service go unused: Apple notarizes only programs signed with a Developer ID certificate"
+  fi
+elif [[ "$apple_id" == yes || "$api_key" == yes ]]; then
+  macos=notarized
+  notary=api-key
+  if [[ "$apple_id" == yes ]]; then notary=apple-id; fi
+  how="Developer ID, notarized by Apple ($notary), ticket stapled"
+else
+  macos=developer-id
+  how="Developer ID, not notarized"
+  echo "::warning::No credentials for Apple's notary service are set: the Mac programs are signed with the certificate, but not notarized"
 fi
-echo "macos=$macos" >> "$GITHUB_OUTPUT"
-echo "macOS signing: $macos" >> "$GITHUB_STEP_SUMMARY"
+
+{
+  echo "macos=$macos"
+  echo "notary=$notary"
+} >> "$GITHUB_OUTPUT"
+{
+  echo "| Files | Signature |"
+  echo "|---|---|"
+  echo "| macOS | $how, and Sigstore |"
+  echo "| Linux | Sigstore |"
+} >> "$GITHUB_STEP_SUMMARY"

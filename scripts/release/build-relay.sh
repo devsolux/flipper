@@ -12,6 +12,8 @@ if [[ -n "${FEATURES:-}" ]]; then
   [[ "$FEATURES" =~ ^[a-z0-9_-]+(,[a-z0-9_-]+)*$ ]] || { echo "Invalid FEATURES: $FEATURES" >&2; exit 2; }
   features=(--features "$FEATURES")
 fi
+# The oldest macOS the Mac programs run on, the same for both architectures.
+if [[ "$1" == *-apple-darwin ]]; then export MACOSX_DEPLOYMENT_TARGET=11.0; fi
 cd "$ROOT"
 cargo "+$RUST_TOOLCHAIN" build --release --locked --package flipper-mcp-relay --bin flipper-mcp-relay \
   --target "$1" ${features[@]+"${features[@]}"} --message-format=json-render-diagnostics |

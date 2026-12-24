@@ -239,3 +239,22 @@ The board and the relay moved from MCP 2025-11-25 to 2026-07-28, following the p
 | `make security` | **PASS**: no findings |
 
 **Not run:** the workflow on GitHub; a real Developer ID signature, notarization and ticket; real cosign signing; installation and an update through SoluxHub; macOS 11, which `Info.plist` names because the program is built for it; the Linux tray build. The app icon comes from a 256-pixel image, while Apple's largest size is 1024 pixels.
+
+## Release contract — 2026-12-24
+
+The release workflow was rebuilt to publish a complete release in one step, with Macs with Intel and disk images as new targets, and the full checks moved from the pre-push hook to `make release-check`. Everything ran on macOS 27.3 (Apple silicon), while other builds used all processor cores. No tag, release, workflow run, commit or push was made in this repository, and no real secret was used.
+
+| Check | Outcome |
+|---|---|
+| `make ci` | **PASS**: 17/17 structural checks; 7,264 codec assertions; 36/36 Rust tests by default and 17/17 relay tests with `tray`; rustfmt, ruff, mypy, shellcheck and Clippy clean; release relay build. 10 minutes on the busy Mac |
+| `make security` | **PASS**: no leaks, 0 HIGH/CRITICAL, no findings from actionlint and zizmor (`auditor`, online). One finding is accepted in `.github/zizmor.yml` |
+| `make audit` | **PASS**: no known vulnerability. Four "unmaintained" notes (`chrono`, `zbus_names`, `zvariant`, `zvariant_derive`). Outdated: Rust 1.100.1 (1.101.0 exists), thiserror, uuid, tray-icon, generic-array, matchit |
+| Temporary copy with version 1.0.2: `make release-check`, then `make release-tag` | **PASS** in 175 seconds; the tag was created. It refused without a passed check, with an uncommitted file and on a later commit |
+| Git hook in that copy | **PASS**: 3.4 to 4.0 seconds, also for a commit with every changed file. Its first run found a long line in `tests/stand-ins/gh`, which `make py-lint` did not cover; it does now |
+| `make test-release`: 24 tests of the release scripts and the steps of the workflow, with stand-ins for Apple's tools, cosign, `gh` and the secrets | **PASS**: every signing case, incomplete and refused secrets, a weaker signature than before, wrong, missing and additional files, Sigstore and upload failures, a higher release in the meantime, and a manual run that selects a tag and publishes nothing |
+| Structural check, plus 15 negative mutations (other triggers, a second workflow, an unpinned action, wrong permissions, checkout in `sign`, no timeout, other runner, other secret, pre-push hook and more) | **PASS**; every mutation rejected |
+| `make app` for both architectures | **PASS**: archive and disk image unpacked again; content, architecture, version and signature correct. The arm64 programs start and report 1.0.1. The Intel ones were **not started**: this Mac has no Rosetta |
+| The app started from the unpacked archive with a temporary `HOME` | **PASS**: creates its settings file with mode `600`, ends with exit 0 on `SIGTERM`, changes nothing in its bundle |
+| Static Linux aarch64 program, packed and started in an `ubuntu:24.04` container without network | **PASS**: reports 1.0.1 |
+
+**Not run:** the workflow on GitHub; Developer ID signature, notarization and ticket with real credentials; Sigstore's keyless signature and GitHub's attestation; the Intel programs; the Linux x86_64 program; SoluxHub's own check of the packages.

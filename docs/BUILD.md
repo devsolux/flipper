@@ -37,68 +37,133 @@ A successful ELF link does not prove it fits a flash partition. Inspect the actu
 
 ### Reproducibility gate
 
-`Cargo.lock` and `uv.lock` are generated with `cargo generate-lockfile` and `uv lock` and must be reviewed before committing. The ESP component resolver's lock file is produced by the first ESP build and must also be reviewed and preserved. Record exact SDK/toolchain versions, inspect dependency licenses/advisories, and then use locked builds in release automation. The local `make ci` gate currently resolves dependencies; it is **not** a reproducible or hardware release pipeline.
+`Cargo.lock` and `uv.lock` are generated with `cargo generate-lockfile` and `uv lock` and must be reviewed before committing. The ESP component resolver's lock file is produced by the first ESP build and must also be reviewed and preserved. Record exact SDK/toolchain versions and inspect dependency licenses/advisories. The release workflow builds with `--locked`; `make ci` uses the installed stable toolchain and is **not** a reproducible or hardware release pipeline.
 
-## Local CI and security gates
+## Local checks
 
-GitHub Actions runs no CI, tests or scans for this repository; there are no `schedule`, `pull_request` or branch-`push` workflows and no Dependabot jobs. The only workflow builds and signs releases (see [Releases](#releases)). The same checks run locally from the `Makefile`:
+GitHub Actions runs no tests or scans for this repository: no `schedule`, no `pull_request`, no branch `push`, no Dependabot. Everything runs locally:
+
+| When | What runs |
+|---|---|
+| While working | Formatter, linter and tests of the changed part |
+| Commit | The Git hook, a few seconds: gitleaks on the staged changes, rustfmt, ruff, shellcheck, and actionlint and zizmor when a workflow changed. No tests, no builds, no network |
+| Push of a branch | Nothing |
+| Release | `make release-check`, the full set, once |
+
+A clone contains no installed hook. `make setup` installs it, together with the Python tools.
 
 | Command | Runs |
 |---|---|
-| `make ci` | `cargo +stable fmt --all -- --check`, `make py-lint`, `./scripts/test.sh` (including relay tests and Clippy with the `tray` feature), `./scripts/build-relay.sh` |
-| `make security` | `gitleaks git --redact` over git history, `trivy fs` failing on HIGH/CRITICAL, `actionlint` + `zizmor --persona auditor` (online audits with a `gh` token) on the release workflow |
-| `make audit` | `make security`, `cargo audit` (needs `Cargo.lock`), full-severity `trivy fs` report |
-| `make hooks-install` | `pre-commit` hooks from `.pre-commit-config.yaml`: gitleaks on staged changes, rustfmt, shellcheck and `make test-static` before each commit; `make ci` and `make security` before each push |
+| `make ci` | rustfmt, `make py-lint` (ruff, mypy), `make shell-lint`, `./scripts/test.sh` (structural and C sanitizer tests, Rust tests and Clippy with and without `tray`), `./scripts/build-relay.sh` |
+| `make security` | `gitleaks git --redact` over the whole history, `trivy fs` for vulnerabilities and misconfigurations (HIGH, CRITICAL), actionlint, and `zizmor --persona auditor` with online audits |
+| `make audit` | `cargo audit`, `uv audit` and `trivy fs`, which fail for a known vulnerability of any severity; then a list of outdated crates, Python tools and GitHub Actions, which never fails |
+| `make test-release` | the release scripts and every step of the release workflow with stand-ins for Apple's tools, cosign, `gh` and the secrets |
+| `make release-check` | the four commands above, then version and changelog. Needs a commit without open changes |
+| `make release-tag` | creates the tag, only for the commit that passed `make release-check` |
 | `make audit-schedule` | optional per-user launchd agent `com.devsolux.flipper.audit` running `make audit` weekly; `make audit-unschedule` removes it |
 | `make tray` | runs the relay with its desktop tray from `RELAY_ENV` (default `config/relay.env`); see [Optional relay](#optional-relay) |
-| `make app` | builds `Flipper MCP.app` and `Flipper-MCP-X.Y.Z-macos-arm64.app.tar.gz` in `dist/` with the release scripts, signed without a name; needs a Mac with Apple silicon and installs nothing |
-| `make clean` | removes build output (`target/`, `build/`), release archives (`dist/`, `flipper-app/dist/`), firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches (`.ruff_cache`, `.mypy_cache`, `.pytest_cache`, `__pycache__`, `*.pyc`, coverage) and OS junk; installed trees are left for `make clean-all` |
-| `make clean-all` | `make clean`, plus `.venv`, ESP-IDF installs (`.embuild`), ESP managed components, local Flipper SDK installs (`.ufbt`), generated `sdkconfig` files, the `make hooks-install` git hooks and the `make audit-schedule` launchd agent. Both targets keep source, lock files, local configuration and logs, and never touch shared per-user toolchains |
+| `make app` | builds, packs and checks the Mac files of a release in `dist/<target>/`, signed without a name. `TARGET=macos-x86_64` builds for Intel. Installs nothing. After a version change, run `make clean` first |
+| `make clean` | removes build output (`target/`, `build/`), release files (`dist/`, `flipper-app/dist/`), firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches (`.ruff_cache`, `.mypy_cache`, `.pytest_cache`, `__pycache__`, `*.pyc`, coverage) and OS junk; installed trees are left for `make clean-all` |
+| `make clean-all` | `make clean`, plus `.venv`, ESP-IDF installs (`.embuild`), ESP managed components, local Flipper SDK installs (`.ufbt`), generated `sdkconfig` files, the Git hook and the `make audit-schedule` launchd agent. Both targets keep source, lock files, local configuration and logs, and never touch shared per-user toolchains |
 
-The required tools (`gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit`) are installed separately; no target installs them. On Homebrew, keg-only `rustup` proxies are put first on `PATH` so that `cargo +stable` works even when a Homebrew `rust` formula is installed. None of these targets flashes, publishes, deploys, commits or pushes.
+A missing tool stops the command and is named; no target installs one. With Homebrew: `brew install rustup uv pre-commit gitleaks trivy actionlint zizmor shellcheck cargo-audit gh jq`. `cosign` is needed only to check a download. Keg-only `rustup` proxies are put first on `PATH`, so that `cargo +stable` works even when the Homebrew formula `rust` is installed. The online audits use the sign-in of `gh`.
+
+An accepted finding belongs in the ignore file of its tool, with a reason and the date of the next review: `.gitleaksignore`, `.github/zizmor.yml`. A real secret is never accepted. It must be revoked.
 
 ## Releases
 
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) is the only workflow. It runs on a `v*` tag push or a manual `workflow_dispatch`, never on branch pushes, pull requests or schedules, and only after `make ci && make security` have passed locally (the pre-push hook runs both).
+### Profile
 
-1. **Check version and signing:** the tag must equal `v` + `[workspace.package].version`. `scripts/release/choose-signing.sh` decides once how the Mac programs are signed (table below). Half a set of secrets fails the run here and names what is missing.
-2. **Build:** locked release builds of the relay with Rust 1.100.1: static, headless `x86_64-unknown-linux-musl` (`ubuntu-24.04`) and `aarch64-unknown-linux-musl` (`ubuntu-24.04-arm`), and `aarch64-apple-darwin` with the desktop tray (`FEATURES=tray`, `macos-26`). `scripts/release/bundle.sh` puts the macOS build into `Flipper MCP.app` with `Info.plist`, `LICENSE` and an icon made from `assets/flipper.png`. Firmware and the FAP are not built or released (see the release checks below).
-3. **Sign the Mac programs:** `scripts/release/apple.sh` signs the command line program and the app with the identifier `com.devsolux.flipper` and checks the result, including the team. A problem with the certificate fails the run; it never falls back to a weaker signature. The app is packed last, so the package holds Apple's ticket.
-4. **Checksums and cosign:** `SHA256SUMS` covers every archive. In every run, Sigstore cosign (keyless, GitHub OIDC; installed by `sigstore/cosign-installer`) signs each archive and `SHA256SUMS`, writes `<file>.sigstore.json` bundles and verifies each against this workflow. SoluxHub accepts the app only with its bundle, also when Apple signed it. The public Sigstore log occasionally answers HTTP 5xx, so each signature is retried up to four times with linear backoff (`SIGN_ATTEMPTS`, `SIGN_BACKOFF_SECONDS`). A retry only adds another transparency-log entry.
-5. **Draft release:** tag runs create or refresh a **draft** GitHub release. A file without its bundle fails the run. `scripts/release/notes.sh` writes its notes: a downloads table, the `## X.Y.Z` section of `CHANGELOG.md` (a missing section fails the run), a link to the full changelog and verification commands. Preview them locally with the same environment variables. A maintainer reviews and publishes it manually; the workflow never publishes or changes a published release.
-
-| Secrets that are set | Mac programs |
+| | |
 |---|---|
-| Certificate and Apple ID | Developer ID, hardened runtime, notarized by Apple, ticket stapled to the app |
-| Certificate only | Developer ID, hardened runtime, not notarized |
-| No certificate | signed without a name (`-`); the Sigstore bundle alone proves the origin |
+| Repository, default branch | `devsolux/flipper`, `main` |
+| Version | `[workspace.package].version` in `Cargo.toml`. `scripts/release/version.py` lists every file that repeats it |
+| Mac app | `Flipper MCP.app`, files start with `Flipper-MCP`. App ID `com.devsolux.flipper`, menu bar app, macOS 11 or later |
+| Command line program | `flipper-mcp-relay`, files start with the same name |
+| Programs inside the app | one, `flipper-mcp-relay`. Nothing keeps running after **Quit** |
+| Targets | `macos-aarch64`, `macos-x86_64`; the command line program also `linux-x86_64`, `linux-aarch64` |
+| Icon | `assets/flipper.png` |
+| Secrets | in the GitHub environment `apple-signing` |
+| Registries, servers | none |
 
-| Secret (`apple-signing` environment) | Content |
-|---|---|
-| `APPLE_ID` | Apple ID that submits to Apple's notary service |
-| `APPLE_PASSWORD` | App-specific password of that Apple ID |
-| `APPLE_TEAM_ID` | Team ID, `BJN7MCFNM8` |
-| `APPLE_CERTIFICATE` | Developer ID Application certificate + key, `.p12`, base64. The signing identity comes from it |
-| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12` |
+There is no desktop app for Linux: the app mode exists only for macOS, and the Linux tray is an option of the command line program for a build from source. There is nothing for Windows: the relay was never built or tested there, and its check that the settings file is private has no Windows version. Firmware and the FAP are not built or released (see the release checks below).
+
+### Files
 
 | Release file | For |
 |---|---|
-| `Flipper-MCP-X.Y.Z-macos-arm64.app.tar.gz` | SoluxHub, which installs and updates `Flipper MCP.app`. The app has no updater of its own |
-| `flipper-mcp-relay-X.Y.Z-aarch64-apple-darwin.zip` | the command line program on a Mac |
-| `flipper-mcp-relay-X.Y.Z-{x86_64,aarch64}-unknown-linux-musl.tar.gz` | servers |
+| `Flipper-MCP-X.Y.Z-macos-{aarch64,x86_64}.app.tar.gz` | SoluxHub, which installs and updates `Flipper MCP.app`. The app has no updater of its own |
+| `Flipper-MCP-X.Y.Z-macos-{aarch64,x86_64}.dmg` | the same app for a download by hand |
+| `flipper-mcp-relay-X.Y.Z-macos-{aarch64,x86_64}.zip` | the command line program with the tray |
+| `flipper-mcp-relay-X.Y.Z-linux-{x86_64,aarch64}.tar.gz` | the command line program for servers, static, without the tray |
 | `SHA256SUMS` and one `<file>.sigstore.json` per file | verification |
 
-Verify a download with `sha256sum --check --ignore-missing SHA256SUMS`, then:
+`scripts/release/check_files.py` holds this list. The workflow stops when a file is missing, additional or has another name.
+
+### Make a release
+
+1. Set the version with `scripts/release/version.py set X.Y.Z`, write the section `## X.Y.Z` in `CHANGELOG.md` and commit both to `main`. The commit message contains no `[skip ci]` or similar mark, otherwise GitHub ignores the tag too.
+2. Run `make release-check`. If it fails, fix the cause, commit and start again.
+3. Run `make release-tag`. It refuses when files are uncommitted, when the last check did not pass for exactly this commit, or when the tag exists.
+4. Push the branch, then only this tag: `git push origin main`, then `git push origin vX.Y.Z`. Never use `git push --tags`.
+5. If the run fails because of a service, start only the failed jobs again. If the code has to change, use the next higher version. A tag is never moved or used again.
+
+A manual start of the workflow is a **dry run**, also when it selects a tag. It builds, signs and checks the same files, keeps them as workflow artifacts for five days and never touches a release. A dry run on `main` also saves the build cache. A run for a tag only reads that cache and works without it.
+
+A published release is never changed. To withdraw a version, mark its release as a prerelease and publish a higher version. SoluxHub never goes back to an older one.
+
+### What the workflow does
+
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) is the only workflow.
+
+1. **prepare** stops a bad release before anything is built. The tag must be `vMAJOR.MINOR.PATCH` and on `main`, every copy of the version must match, the version must be higher than every published one, and the changelog needs its section. In a dry run only a wrong copy of the version stops it. Then it chooses the signatures (table below).
+2. **build** makes a locked release build with Rust 1.100.1 for each target on its own runner: `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26` and `macos-26-intel`. It signs, notarizes and packs the Mac programs, unpacks the finished files again, checks their content, architecture, version and signature, and starts every program once. For a tag it first compares the signature with the newest release, because SoluxHub refuses an update that is signed more weakly.
+3. **collect** checks the list of files, writes `SHA256SUMS` and the release notes (`scripts/release/notes.sh`).
+4. **sign** compares the files with `SHA256SUMS`, signs each one with Sigstore cosign through GitHub's OIDC login and checks each bundle right away. It tries four times, because Sigstore's public services sometimes answer with an error. It also makes a GitHub attestation.
+5. **publish** runs only for a pushed tag. It uploads everything to a draft, compares names, sizes and SHA-256 values, and then publishes the release in one step. If something differs, the draft stays a draft and the job can be started again.
+
+`sign` and `publish` hold the write permissions, so they check out nothing and run no code from the repository.
+
+These checks cannot run on a Mac with Apple silicon. They are part of the build jobs and stop the release if they fail: the start of the Intel programs (`macos-26-intel`) and the build, packing and start of the Linux programs (`ubuntu-24.04`, `ubuntu-24.04-arm`).
+
+### Signatures of the Mac programs
+
+| Secrets that are set | Mac programs |
+|---|---|
+| Certificate, and Apple ID or API key | Developer ID, hardened runtime, notarized by Apple, ticket stapled to app and disk image |
+| Certificate only | Developer ID, hardened runtime, not notarized, with a warning |
+| No certificate | signed without a name (`-`), with a warning; the Sigstore bundle alone proves the origin |
+
+Half of a set stops the run and names what is missing. A secret that is set but does not work stops the run too; it never falls back to a weaker signature.
+
+| Secret (`apple-signing` environment) | Content |
+|---|---|
+| `APPLE_CERTIFICATE` | Developer ID Application certificate + key, `.p12`, base64. The signing identity comes from it |
+| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12` |
+| `APPLE_ID` | Apple ID that submits to Apple's notary service |
+| `APPLE_PASSWORD` | App-specific password of that Apple ID |
+| `APPLE_TEAM_ID` | Team ID, `BJN7MCFNM8` |
+| `APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_PRIVATE_KEY` | optional instead of the Apple ID: key ID, issuer and content of the `.p8` file |
+
+All jobs that need the environment also run in a dry run. If the environment is ever limited to tags, a dry run on a branch no longer starts.
+
+A fork where Sigstore does not sign can set `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`. Its files then get a `<file>.cosign.bundle` instead, which SoluxHub does not accept.
+
+### Check a download
+
+Compare it with `sha256sum --check --ignore-missing SHA256SUMS`, and check that list:
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity "https://github.com/OWNER/REPO/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
+  --certificate-identity "https://github.com/devsolux/flipper/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
 ```
 
-Keyless signatures are recorded in Sigstore's **public** Rekor transparency log, and the signing certificate names the repository and workflow. For a private repository that makes the repository name and tag public.
+Sigstore's log is **public**. It shows the names of the repository, the workflow and the tag, also for a private repository.
 
-Actions are pinned to full commit SHAs of their latest releases. Linux jobs run on Ubuntu 24.04 LTS (`ubuntu-24.04`, `ubuntu-24.04-arm`) and the macOS job on `macos-26`; the structural check rejects other Ubuntu labels. To update, resolve each release tag to its commit (dereferencing annotated tags), then run `make workflow-lint`: actionlint, plus zizmor's `auditor` persona with online audits when `gh` is signed in. The release scripts in `scripts/release/` can be run locally.
+### Update actions and tools
+
+Actions are pinned to the commit of their latest release, Rust and cosign to a version. `scripts/outdated-actions.sh` lists what is outdated. Resolve a new release tag to its commit, then run `make workflow-lint` and `make test-release`. The rules are in [the standards skill](../.agents/skills/dependency-and-runtime-standards/SKILL.md#github-actions-release-workflow-only).
 
 ## Provisioning
 
@@ -132,7 +197,7 @@ Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the se
 
 `Flipper MCP.app` runs the same relay from the menu bar. Opened without arguments, it reads `~/Library/Application Support/com.devsolux.flipper/relay.env` and creates it from the example, with mode `600`, when it is missing. The menu then names the settings that still hold a placeholder. **Open settings file** opens it in the text editor, and **Restart** applies the changes. Started with arguments, through a link or outside a bundle, the program is the command line relay.
 
-The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static musl release binaries, leave the feature off.
+The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static Linux programs of a release, leave the feature off.
 
 Bind the relay to loopback behind a TLS reverse proxy. The board URL is `wss://YOUR_RELAY_HOST/tunnel`; client requests use `https://YOUR_RELAY_HOST/mcp`. Forward WebSocket Upgrade headers and disable proxy request buffering/timeouts that would invalidate the bounded request lifecycle. Do not enable wildcard CORS or log Authorization headers. Keep HTTP and WSS on the same authenticated relay instance. There is no multi-device load-balancing or session replication protocol in 1.0.1.
 

@@ -78,17 +78,19 @@ See [architecture](docs/ARCHITECTURE.md) and [protocol contracts](docs/PROTOCOL.
 
 | Purpose | Tools |
 |---|---|
-| Host checks and relay | Rust stable **1.100.1+**, Python **3.12+**, [`uv`](https://docs.astral.sh/uv/), a C compiler with ASan/UBSan |
+| Host checks and relay | Rust stable **1.100.1+**, Python **3.12+**, [`uv`](https://docs.astral.sh/uv/), `shellcheck`, a C compiler with ASan/UBSan |
 | Firmware | Espressif `esp` Xtensa Rust toolchain, `ldproxy`, ESP-IDF **v5.2.5** prerequisites |
 | Companion | Official Flipper firmware SDK with `ufbt`/FBT |
-| Security gates | `gitleaks`, `trivy`, `actionlint`, `zizmor`, `pre-commit`, `shellcheck`, `cargo-audit` |
+| Git hook and release checks | `pre-commit`, `gitleaks`, `actionlint`, `zizmor`, `trivy`, `cargo-audit`, `gh`, `jq` |
 
 No script installs toolchains, downloads prebuilt firmware or flashes automatically.
 
 ### 2. Verify and build
 
 ```bash
-make ci                          # rustfmt, ruff + mypy, structural + C sanitizer tests, Rust tests, Clippy, relay build
+make setup                       # once per clone: Python tools and the Git hook
+./scripts/test.sh                # structural + C sanitizer tests, Rust tests, Clippy
+./scripts/build-relay.sh         # relay
 ./scripts/build.sh               # ESP32-S2 firmware (build only)
 ./scripts/build.sh --marauder    # with the optional separate-MCU adapter
 ```
@@ -119,42 +121,45 @@ make tray                                                                     # 
 | **Restart** | menu item | `SIGHUP` | Re-reads the settings file and validates it **before** touching the running relay. Invalid settings keep the current relay running. |
 | **Quit / stop** | menu item | `SIGINT`, `SIGTERM` | Refuses new requests and device sessions, lets the admitted request finish, then closes the tunnel. Nothing is cancelled early or retried. |
 
-The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE` format of [`config/relay.env.example`](config/relay.env.example); without `--env-file` the relay reads the same keys from its environment. The tray is the cargo feature `tray` (menu bar on macOS, StatusNotifierItem on Linux, no GTK). The macOS release binary includes it as `flipper-mcp-relay --tray`, while the static Linux release binaries are headless.
+The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE` format of [`config/relay.env.example`](config/relay.env.example); without `--env-file` the relay reads the same keys from its environment. The tray is the cargo feature `tray` (menu bar on macOS, StatusNotifierItem on Linux, no GTK). The macOS release programs include it as `flipper-mcp-relay --tray`, while the static Linux release programs are headless.
 
 ### Mac app
 
-`Flipper MCP.app` is the same relay for Apple silicon. It lives in the menu bar and has no window and no Dock icon.
+`Flipper MCP.app` is the same relay for Macs with Apple silicon or Intel and macOS 11 or later. It lives in the menu bar and has no window and no Dock icon.
 
 1. Open it. The first start creates `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by you.
 2. Choose **Open settings file** in the menu, replace the placeholder tokens and save. Until then, the first menu line names what is missing.
 3. Choose **Restart**. The menu now shows the address of the running relay.
 
-SoluxHub installs the app and its updates. Choose **Quit** before an update. The settings file stays. An update replaces the relay, never the firmware on the board. On Linux, and for the command line program, download the new version from the [release page](https://github.com/devsolux/flipper/releases).
+SoluxHub installs the app and its updates. Or download the disk image from the [release page](https://github.com/devsolux/flipper/releases), also for an update. Choose **Quit** before an update. The settings file stays. An update replaces the relay, never the firmware on the board. The command line program for macOS and Linux is on the same page.
 
 ## Make targets
 
 | Target | Purpose |
 |---|---|
-| `make ci` | Local CI: formatting, Python lint, structural and C sanitizer tests, Rust tests and Clippy (with and without `tray`), relay build |
-| `make security` | `gitleaks` over git history, `trivy fs`, `actionlint` and `zizmor` on the release workflow |
-| `make audit` | `make security` plus RustSec advisories and a full-severity `trivy` report |
-| `make hooks-install` | Run fast checks before each commit, and `make ci` plus `make security` before each push |
+| `make setup` | Once per clone: install the Python tools and the Git hook. The hook formats and lints the changed files and looks for secrets before each commit |
+| `make ci` | Formatting, linters, type checks, structural and C sanitizer tests, Rust tests and Clippy (with and without `tray`), relay build |
+| `make security` | `gitleaks` over the Git history, `trivy fs`, `actionlint` and `zizmor` on the release workflow |
+| `make audit` | Known vulnerabilities in the lock files, and a list of outdated dependencies and actions |
+| `make release-check` | Once before a release: `ci`, `security`, `audit`, and version, changelog and release script tests |
+| `make release-tag` | Create the version tag, only for the commit that passed `make release-check` |
 | `make tray` | Run the relay with its desktop tray using `RELAY_ENV` (default `config/relay.env`) |
-| `make app` | Build `Flipper MCP.app` and its package in `dist/`, signed without a name (Apple silicon) |
+| `make app` | Build `Flipper MCP.app`, pack it in `dist/` and check the packages; signed without a name. `TARGET=macos-x86_64` builds for Intel |
 | `make clean` | Remove everything builds and tools generate: `target/`, `build/`, `dist/`, firmware/FAP artifacts (`*.elf`, `*.bin`, `*.fap`, `*.map`), Python and lint caches, OS junk |
-| `make clean-all` | `make clean`, plus everything installed for this repository: `.venv`, ESP-IDF (`.embuild`), ESP managed components, Flipper SDK (`.ufbt`), generated `sdkconfig`, the git hooks and the launchd audit agent |
+| `make clean-all` | `make clean`, plus everything installed for this repository: `.venv`, ESP-IDF (`.embuild`), ESP managed components, Flipper SDK (`.ufbt`), generated `sdkconfig`, the Git hook and the launchd audit agent |
 
 Both keep source, lock files, local configuration (`config/config.txt`, `config/relay.env`, `.env`) and logs. Shared per-user toolchains (rustup, the `esp` toolchain, `~/.cargo`, the uv cache) are never touched.
 
 ## Releases
 
-GitHub Actions runs **no** CI; every gate runs locally. The single [release workflow](.github/workflows/release.yml) runs only on `v*` tags or by hand, on Ubuntu 24.04 LTS and macOS runners. It does the following:
+GitHub Actions only makes releases. All tests and scans run locally, once before a release and not for every commit or push. A pushed tag `v1.2.3` starts the [release workflow](.github/workflows/release.yml), which
 
-- builds static `x86_64`/`aarch64` Linux musl relays, an Apple-silicon macOS relay with the tray and `Flipper MCP.app` for SoluxHub;
-- signs the Mac programs as `com.devsolux.flipper` with the Developer ID and has Apple notarize them, as far as the secrets allow;
-- signs every file and the list `SHA256SUMS` with Sigstore cosign in every run, and creates a **draft** release that a maintainer publishes manually.
+- builds the Mac app and the command line program for macOS and Linux, each on `x86_64` and `aarch64`;
+- signs the Mac programs with the Developer ID and has Apple notarize them, as far as the secrets allow;
+- signs every file and the list `SHA256SUMS` with Sigstore cosign;
+- publishes the complete release in one step, or nothing at all.
 
-Release notes come from the version's section in [CHANGELOG.md](CHANGELOG.md). Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for verification commands.
+Release notes come from the version's section in [CHANGELOG.md](CHANGELOG.md). Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for the files, the steps and how to check a download.
 
 ## Security
 
@@ -174,7 +179,7 @@ firmware/        ESP32-S2 Rust MCP server
 flipper-app/     Flipper companion FAP and the shared, host-tested C wire codec
 relay/           single-device relay, lifecycle service and desktop tray
 scripts/         build, test, provisioning and release helpers
-tests/           native C codec tests (Rust tests live beside their crates)
+tests/           native C codec tests and release tests (Rust tests live beside their crates)
 ```
 
 ## Documentation

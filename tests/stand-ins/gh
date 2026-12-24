@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Stand-in for the GitHub CLI: keeps the releases in the folder $STATE instead of on GitHub.
+$GH_FAULT chooses what goes wrong: "down", "upload", "digest" or "higher"."""
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+args = sys.argv[1:]
+state = Path(os.environ["STATE"])
+fault = os.environ.get("GH_FAULT", "")
+database = state / "releases.json"
+releases: list[dict[str, Any]] = json.loads(database.read_text()) if database.exists() else []
+with (state / "gh.log").open("a") as log:
+    log.write(" ".join(args) + "\n")
+if fault == "down":
+    sys.exit("gh: HTTP 503")
+
+
+def option(name: str) -> str:
+    return args[args.index(name) + 1]
+
+
+def answer(value: object) -> None:
+    database.write_text(json.dumps(releases))
+    subprocess.run(["jq", "-r", option("--jq")], input=json.dumps(value), text=True, check=True)
+
+
+def release(key: str, value: object) -> dict[str, Any]:
+    found = [each for each in releases if each[key] == value]
+    return found[0] if found else sys.exit("gh: HTTP 404")
+
+
+def draft(tag: str) -> dict[str, Any]:
+    return next(each for each in releases if each["tag_name"] == tag and each["draft"])
+
+
+if args[0] == "api":
+    path = next(each for each in args if each.startswith("repos/")).split("?")[0]
+    path = path.split("/releases", 1)[1].strip("/")
+    if "DELETE" in args:
+        releases.remove(release("id", int(path)))
+    elif "PATCH" in args:
+        fields = dict(
+            args[i + 1].split("=", 1) for i, arg in enumerate(args) if arg in ("-F", "-f")
+        )
+        changed = release("id", int(path))
+        changed.update(
+            draft=fields["draft"] == "true",
+            prerelease=fields["prerelease"] == "true",
+            latest=fields["make_latest"] == "true",
+        )
+        answer(changed)
+    elif path.startswith("tags/"):
+        answer(release("tag_name", path.removeprefix("tags/")))
+    elif path.endswith("/assets"):
+        answer(release("id", int(path.split("/")[0]))["assets"])
+    else:
+        answer(releases)
+elif args[:2] == ["release", "create"]:
+    assert "--draft" in args and "--verify-tag" in args and option("--repo") == "devsolux/flipper"
+    releases.append(
+        {
+            "id": 100 + len(releases),
+            "tag_name": args[2],
+            "draft": True,
+            "prerelease": False,
+            "html_url": f"https://example.invalid/{args[2]}",
+            "notes": Path(option("--notes-file")).read_text(),
+            "assets": [],
+        }
+    )
+elif args[:2] == ["release", "upload"]:
+    assert option("--repo") == "devsolux/flipper"
+    for name in args[5:]:
+        if fault == "upload" and draft(args[2])["assets"]:
+            database.write_text(json.dumps(releases))
+            sys.exit("gh: HTTP 502")
+        content = Path(name).read_bytes() + (b"!" if fault == "digest" else b"")
+        digest = "sha256:" + hashlib.sha256(content).hexdigest()
+        asset = {"name": Path(name).name, "size": len(content), "digest": digest}
+        draft(args[2])["assets"].append(asset)
+    if fault == "higher":
+        releases.append({"id": 99, "tag_name": "v9.0.0", "draft": False, "prerelease": False})
+elif args[:2] == ["release", "download"]:
+    shutil.copy(state / option("--pattern"), option("--dir"))
+else:
+    sys.exit(f"stand-in gh: unexpected {args}")
+database.write_text(json.dumps(releases))

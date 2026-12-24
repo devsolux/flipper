@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Stand-in for codesign, security, xcrun and hdiutil, which are links to it. $APPLE_FAULT chooses
+# what goes wrong: "password", "expired", "two", "team", "refused" or "silent". $SIGNED_AS is the
+# signature that codesign reports for a file it did not sign itself.
+set -euo pipefail
+tool="$(basename -- "$0")"
+input=""
+if [[ "$tool" == security && "$1" == -i ]] || [[ "$tool $*" == "xcrun notarytool "*"--apple-id"* ]]; then
+  input="$(cat)"
+fi
+printf '%s\n' "$tool $*" >> "$STATE/apple.log"
+if [[ -n "$input" ]]; then printf '%s\n' "$tool $input" >> "$STATE/apple-stdin.log"; fi
+fault="${APPLE_FAULT:-}"
+case "$tool $*" in
+  "security -i")
+    [[ "$input" != create-keychain* ]] || touch "$RUNNER_TEMP/flipper-mcp-apple/signing.keychain-db"
+    [[ "$input" != import* || "$fault" != password ]] || { echo "The passphrase is not correct" >&2; exit 1; }
+    ;;
+  "security find-identity"*)
+    one='  1) 0123456789ABCDEF0123456789ABCDEF01234567 "Developer ID Application: Test (BJN7MCFNM8)"'
+    case "$fault" in
+      expired) echo "     0 valid identities found" ;;
+      two) printf '%s\n%s\n' "$one" "${one/  1) 0/  2) F}" ;;
+      *) echo "$one" ;;
+    esac
+    ;;
+  "security list-keychains -d user") echo '    "/Users/runner/Library/Keychains/login.keychain-db"' ;;
+  "security delete-keychain"*) rm -f -- "$2" ;;
+  security*) ;;
+  "codesign --display"*)
+    case "${SIGNED_AS:-developer-id}" in
+      developer-id | notarized)
+        team=BJN7MCFNM8
+        if [[ "$fault" == team ]]; then team=AAAAAAAAAA; fi
+        printf 'Authority=Developer ID Application: Test (%s)\nTeamIdentifier=%s\n' "$team" "$team" >&2
+        ;;
+      adhoc) echo "Signature=adhoc" >&2 ;;
+      none) echo "code object is not signed at all" >&2; exit 1 ;;
+    esac
+    ;;
+  codesign*) ;;
+  "xcrun notarytool submit"*)
+    case "$fault" in
+      refused) echo '{"id":"1234","status":"Invalid"}' ;;
+      silent) exit 1 ;;
+      *) echo '{"id":"1234","status":"Accepted"}' ;;
+    esac
+    ;;
+  "xcrun notarytool log"*) echo '{"issues":["The signature is not valid"]}' ;;
+  "xcrun stapler validate"*) [[ "${SIGNED_AS:-notarized}" == notarized ]] ;;
+  "xcrun stapler staple"*) ;;
+  "hdiutil create"*) echo image > "${!#}" ;;
+  *) echo "stand-in: unexpected $tool $*" >&2; exit 1 ;;
+esac
