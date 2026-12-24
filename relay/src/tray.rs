@@ -3,14 +3,15 @@
 //!
 //! Restart re-reads settings and keeps the running relay when they are invalid. Restart and Quit
 //! both stop gracefully: new work is refused, the admitted request finishes, then the tunnel
-//! closes. Nothing is cancelled early or retried.
+//! closes. Nothing is cancelled early or retried. A quit request from macOS (logout, another
+//! program) stops the relay the same way.
 use anyhow::{Context, Result, ensure};
 use flipper_mcp_relay::{
     APP_ID, APP_NAME,
     service::{Signal, Signals, Source, Supervisor},
 };
 use std::{net::SocketAddr, sync::Arc};
-use tokio::sync::mpsc;
+use tokio::{runtime::Runtime, sync::mpsc, task::JoinHandle};
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
     menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
@@ -23,9 +24,13 @@ use winit::{
 };
 
 const ICON_PNG: &[u8] = include_bytes!("../../assets/flipper.png");
+const OPEN_SETTINGS: &str = "open-settings";
 const RESTART: &str = "restart";
 const QUIT: &str = "quit";
 const MAX_STATUS_CHARS: usize = 120;
+
+/// Opens the settings for editing. Only the Mac app has a fixed settings file and thus this item.
+pub type OpenSettings = Box<dyn Fn()>;
 
 enum Command {
     Restart,
@@ -51,7 +56,7 @@ enum UserEvent {
     Status(Status),
 }
 
-pub fn run(source: Source) -> Result<()> {
+pub fn run(source: Source, open_settings: Option<OpenSettings>) -> Result<()> {
     #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
     let mut builder = EventLoop::<UserEvent>::with_user_event();
     #[cfg(target_os = "macos")]
@@ -71,26 +76,22 @@ pub fn run(source: Source) -> Result<()> {
         let _ = menu_proxy.send_event(UserEvent::Menu(event));
     })));
 
-    let runtime = tokio::runtime::Runtime::new().context("Cannot start the async runtime")?;
+    let runtime = Runtime::new().context("Cannot start the async runtime")?;
     let (commands, receiver) = mpsc::channel(4);
     let relay = runtime.spawn(supervise(source, receiver, proxy));
     let mut app = TrayApp {
-        commands,
+        runtime,
+        relay: Some(relay),
+        commands: Some(commands),
+        open_settings,
         ui: None,
         failure: None,
     };
     let looped = event_loop.run_app(&mut app);
     MenuEvent::set_event_handler(None);
-    let TrayApp {
-        commands, failure, ..
-    } = app;
-    // A closed command channel makes the relay stop, whatever ended the loop.
-    drop(commands);
-    runtime
-        .block_on(relay)
-        .context("The relay task failed while stopping")?;
+    app.stop_relay();
     looped.context("The tray event loop failed")?;
-    failure.map_or(Ok(()), Err)
+    app.failure.map_or(Ok(()), Err)
 }
 
 async fn supervise(
@@ -166,7 +167,10 @@ fn brief(error: &anyhow::Error) -> String {
 }
 
 struct TrayApp {
-    commands: mpsc::Sender<Command>,
+    runtime: Runtime,
+    relay: Option<JoinHandle<()>>,
+    commands: Option<mpsc::Sender<Command>>,
+    open_settings: Option<OpenSettings>,
     ui: Option<Ui>,
     failure: Option<anyhow::Error>,
 }
@@ -175,8 +179,22 @@ impl TrayApp {
     fn send(&self, event_loop: &ActiveEventLoop, command: Command) {
         // A full queue already holds a pending Restart or Quit, so the click adds nothing. A
         // closed one means the relay task is gone and there is nothing left to stop.
-        if let Err(mpsc::error::TrySendError::Closed(_)) = self.commands.try_send(command) {
+        if let Some(commands) = &self.commands
+            && let Err(mpsc::error::TrySendError::Closed(_)) = commands.try_send(command)
+        {
             event_loop.exit();
+        }
+    }
+
+    /// Waits until the relay has stopped. After the first call there is nothing left to do.
+    fn stop_relay(&mut self) {
+        // A closed command channel makes the relay stop, whatever ended the loop.
+        self.commands = None;
+        if let Some(relay) = self.relay.take()
+            && let Err(error) = self.runtime.block_on(relay)
+        {
+            let error = anyhow::Error::new(error).context("The relay task failed while stopping");
+            self.failure.get_or_insert(error);
         }
     }
 }
@@ -185,7 +203,7 @@ impl ApplicationHandler<UserEvent> for TrayApp {
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
         // macOS: the tray must be created once the loop runs, not before.
         if cause == StartCause::Init {
-            match Ui::new() {
+            match Ui::new(self.open_settings.is_some()) {
                 Ok(ui) => self.ui = Some(ui),
                 Err(error) => {
                     self.failure = Some(error.context("Cannot create the tray"));
@@ -201,6 +219,11 @@ impl ApplicationHandler<UserEvent> for TrayApp {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
+            UserEvent::Menu(event) if event.id == OPEN_SETTINGS => {
+                if let Some(open) = &self.open_settings {
+                    open();
+                }
+            }
             UserEvent::Menu(event) if event.id == RESTART => {
                 self.send(event_loop, Command::Restart);
             }
@@ -214,6 +237,11 @@ impl ApplicationHandler<UserEvent> for TrayApp {
             }
         }
     }
+
+    /// When macOS ends the app, the process is gone right after this call and `run` never returns.
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.stop_relay();
+    }
 }
 
 struct Ui {
@@ -224,11 +252,20 @@ struct Ui {
 }
 
 impl Ui {
-    fn new() -> Result<Self> {
+    fn new(settings_item: bool) -> Result<Self> {
         let status = MenuItem::with_id("status", "Starting…", false, None);
         let restart = MenuItem::with_id(RESTART, "Restart", false, None);
         let quit = MenuItem::with_id(QUIT, format!("Quit {APP_NAME}"), true, None);
-        let menu = Menu::with_items(&[&status, &PredefinedMenuItem::separator(), &restart, &quit])?;
+        let menu = Menu::with_items(&[&status, &PredefinedMenuItem::separator()])?;
+        if settings_item {
+            menu.append(&MenuItem::with_id(
+                OPEN_SETTINGS,
+                "Open settings file",
+                true,
+                None,
+            ))?;
+        }
+        menu.append_items(&[&restart, &quit])?;
         let (rgba, width, height) = decode_icon()?;
         let tray = TrayIconBuilder::new()
             .with_id(APP_ID)

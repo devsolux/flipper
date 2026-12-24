@@ -34,7 +34,9 @@ The relay is the only component that sees a remote client's HTTP headers, so it 
 
 The WiFi driver does not reconnect by itself. The main loop checks the station every 15 seconds and starts a new connection attempt when it is down.
 
-Stopping the relay (tray Quit, `SIGINT`/`SIGTERM`) first marks it closed: new requests receive "not queued" and new device sessions are refused. The listener stops, the admitted request finishes or times out, and only then is the tunnel closed. A restart (tray Restart, `SIGHUP`) loads and validates settings before that stop, so invalid settings leave the running relay untouched. A restart builds fresh relay state; no pending entry or device session carries over.
+Stopping the relay (tray Quit, a quit request from macOS, `SIGINT`/`SIGTERM`) first marks it closed: new requests receive "not queued" and new device sessions are refused. The listener stops, the admitted request finishes or times out, and only then is the tunnel closed. A restart (tray Restart, `SIGHUP`) loads and validates settings before that stop, so invalid settings leave the running relay untouched. A restart builds fresh relay state; no pending entry or device session carries over.
+
+`Flipper MCP.app` contains only the relay. Started without arguments from inside its bundle, the program shows the tray and uses one fixed settings file, which it creates from `config/relay.env.example` when it is missing. The relay runs inside that one process, so quitting the app leaves nothing running.
 
 The stop gate prevents newly admitted requests. It cannot undo already admitted physical actions or immediately interrupt a native handler occupying the companion worker. A FAP exit or cable loss is not an authenticated success response; the next physical transaction can fail and quarantine the adapter.
 

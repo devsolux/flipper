@@ -3,6 +3,7 @@
 //! touched, so a bad edit never takes a working relay down.
 use crate::{AppState, Config, REQUEST_TIMEOUT, router};
 use anyhow::{Context, Result, bail, ensure};
+use flipper_mcp::security::validate_token;
 use std::{
     collections::HashMap,
     io::Read,
@@ -71,6 +72,19 @@ impl Settings {
                 .remove(DEVICE_ID)
                 .unwrap_or_else(|| DEFAULT_DEVICE_ID.into()),
         };
+        let unusable: Vec<_> = [
+            (DEVICE_TOKEN, &config.device_token),
+            (CLIENT_TOKEN, &config.client_token),
+        ]
+        .into_iter()
+        .filter(|(_, token)| validate_token(token).is_err())
+        .map(|(key, _)| key)
+        .collect();
+        ensure!(
+            unusable.is_empty(),
+            "{} must be 64 hexadecimal characters",
+            unusable.join(" and ")
+        );
         config.validate()?;
         let bind: SocketAddr = values
             .get(BIND)
@@ -110,7 +124,7 @@ fn read_settings_file(path: &Path) -> Result<HashMap<&'static str, String>> {
         use std::os::unix::fs::PermissionsExt;
         ensure!(
             metadata.permissions().mode() & 0o077 == 0,
-            "Settings file {shown} holds tokens; restrict it to its owner (chmod 600)"
+            "Settings must be readable only by their owner (chmod 600): {shown}"
         );
     }
     let mut text = String::new();
