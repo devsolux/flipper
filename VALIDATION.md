@@ -14,7 +14,7 @@ The final check results and commands are recorded below. A source consistency ch
 | Shell syntax for all helpers | **PASS** using `bash -n` |
 | Python syntax, TOML parsing and internal Markdown links | **PASS** as part of the structural suite |
 | Workflow YAML parsing and version consistency | **PASS**; CI has read-only repository permissions and no publishing/deployment jobs |
-| Source hygiene and original attribution | **PASS**: no generated binaries, nested archives, VCS internals, OS metadata or populated config files; original `LICENSE` preserved byte-for-byte |
+| Source hygiene and original attribution | **PASS**: no generated binaries, nested archives, VCS internals, OS metadata or populated config files; original `LICENSE` preserved byte-for-byte. **Corrected 2026-12-22:** the license terms were preserved, but the upstream copyright line had been replaced; see [MIT licensing](#mit-licensing--2026-12-22) |
 
 ### Recorded command output
 
@@ -131,6 +131,34 @@ Run 48763443593 (`v1.0.0` at `3edc680`) **succeeded** and created the draft rele
 
 **Not run:** the official `skills-ref` validator (not installed; the checks above reimplement its documented rules), runtime skill listing (Claude Code 2.1.282 has no read-only listing command, and Codex is not installed here), Windows checkouts (symlinks need `core.symlinks`; no Windows workflow is documented), and `make ci`/`./scripts/test.sh` (the change touches no code).
 
+## MIT licensing — 2026-12-22
+
+The DevSolux notice in `LICENSE` is now yearless, and the upstream notice `Copyright (c) 2026 Rooster Coop LLC` is restored. This baseline derives from [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp): all 113 modified or removed paths in `docs/CHANGED_FILES.md` exist in that repository, and the two license files differed only in the copyright line.
+
+| Check | Outcome |
+|---|---|
+| MIT body in `LICENSE` and the copies in `firmware/`, `relay/` and `flipper-app/` against the SPDX and OSI texts (whitespace and quote style normalized) | **PASS**: identical; the four files are byte-identical |
+| Structural check, plus 4 negative mutations (upstream notice removed, year added, drifted copy, changed Cargo license) | **PASS: 14/14**; every mutation rejected |
+| `make ci` (macOS, Rust 1.100.1) | **PASS**: 7,237 codec assertions; 27/27 Rust tests by default and 12/12 relay tests with `tray`; Clippy clean; release relay build |
+| gitleaks, `trivy fs` HIGH/CRITICAL, actionlint, zizmor (`auditor`) | **PASS**: no findings |
+| `cargo metadata`, `cargo package --list`, `uv lock --check` | **PASS**: both crates report `MIT` and list `LICENSE`; the packed `flipper-mcp` crate contains it; lock files unchanged |
+| `scripts/release/package.sh` for `aarch64-apple-darwin` | **PASS**: the zip holds the binary, `README.md` and the complete `LICENSE` |
+
+**Not run:** the Linux archives (GNU tar is not installed here; they use the same staging step), firmware and FAP builds. The published v1.0.0 source and archives are unchanged and lack the upstream notice. `assets/flipper.png` shares its XMP original document ID with the icon of qFlipper (GPL-3.0); it is outside the MIT license, and permission to distribute it is unconfirmed. Release archives do not include the license notices of the linked Rust dependencies.
+
+## Version 1.0.1 — 2026-12-22
+
+At this point, before the dependency upgrade and bug fixes recorded at the end of this file, runtime code differed from the `v1.0.0` tag only in the version string, including the `PING|`/`PONG|` handshake on both sides. Firmware and companion must therefore be updated together.
+
+| Check | Outcome |
+|---|---|
+| Parts of `make ci`, run separately (macOS, Rust 1.100.1): rustfmt, ruff + mypy, `./scripts/test.sh`, `./scripts/build-relay.sh` | **PASS**: 14/14 structural checks; 7,237 codec assertions; 27/27 Rust tests by default and 12/12 relay tests with `tray`; Clippy clean; release relay build |
+| gitleaks, `trivy fs` HIGH/CRITICAL, actionlint, zizmor (`auditor`) | **PASS**: no findings |
+| `Cargo.lock`, `uv.lock` | **PASS**: only this project's own version changed |
+| Release scripts for 1.0.1, `aarch64-apple-darwin` | **PASS**: the binary prints `1.0.1`; `version.sh` accepts tag `v1.0.1`; the zip holds the complete `LICENSE`; `notes.sh` uses the `## 1.0.1` changelog section |
+
+**Not run:** firmware and FAP builds, so the new handshake is checked only as matching source strings; the Linux archives; the release workflow on GitHub.
+
 ## Tests present but not executed
 
 The 2026-12-04 run above executed the host Rust tests. The rest of this section records the original preparation environment.
@@ -146,4 +174,134 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 - Exercise the hardware matrix and failure cases in `docs/BUILD.md`, including actual API/export compatibility, power/memory/stack/flash-partition use, GPIO invariance, file semantics, BLE/native radio lifecycle, TLS validation, WebSocket fragmentation/reconnection/destructor failure, local stop and cable/board/companion loss.
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**
 
-No source entry is marked hardware-verified. Version **1.0.0** identifies the new source baseline; it is not evidence that the release blockers have passed.
+No source entry is marked hardware-verified. Version **1.0.0** identifies the current source; it is not evidence that the release blockers have passed.
+
+## Dependency upgrade — 2026-12-23
+
+`cargo update` moved about 34 crates, including tokio 1.54.1 → 1.55.0, hyper 1.13.0 → 1.13.1, tracing 0.1.44 → 0.1.45 and embuild 0.33.7 → 0.33.8. Dev tools: mypy 2.4.1 → 2.5.0, ruff 0.17.6 → 0.17.8, cosign v3.1.6 → v3.1.7. ESP components: `esp_websocket_client` 1.1.0 → 1.9.0, `mdns` 1.3.0 → 1.16.1. Rust 1.100.1, the pinned actions, `esp-idf-svc` 0.54.2 and the other direct crates were already current. `generic-array` 0.14.7 and `matchit` 0.8.4 are held back by their dependents.
+
+| Check | Outcome |
+|---|---|
+| Release notes of the main upgraded packages (tokio, hyper, hyper-util, tracing, tracing-subscriber, muda, ruff, cosign, `mdns`) and the `esp_websocket_client` source | Read; only the WebSocket component needs a code change. The release notes of the remaining transitive crates and mypy were **not** read |
+| `mdns` 1.16.1 against the bindings | **PASS** (source comparison): every function `esp-idf-svc` 0.54.2 calls has the same signature as in 1.3.0 |
+| `tunnel/client.rs` against a host stand-in for the WebSocket bindings (scratch crate, not in the repository) | **PASS**: the start-up event is ignored, and a connection error or an error while connected ends the session. The previous code fails the same test |
+| `cargo audit`, trivy, actionlint, zizmor | **PASS**: no vulnerabilities; four allowed "unmaintained" warnings |
+
+**Not run:** the ESP Xtensa build. The component versions are declared but have not been resolved or compiled. ESP-IDF stays at v5.2.5 for the reason given in `docs/BUILD.md`; Espressif's support for the v5.2 series has ended.
+
+## Bug hunt — 2026-12-23
+
+A source review of the relay, board, companion and scripts, compared with the Flipper firmware 1.5.1, `esp-idf-svc` 0.54.2 and MCP 2025-11-25 sources. The fixes are listed in `CHANGELOG.md`.
+
+| Check | Outcome |
+|---|---|
+| `flipper_mcp.c` type-checked on the host against prototypes generated from the firmware 1.5.1 export list, with hand-written type stubs (scratch harness, not in the repository) | **PASS**: no errors or warnings; every SDK function it calls is exported, apart from those in the linked `ble_profile` library |
+| Sub-GHz, BLE keyboard, IR, RFID, iButton, power and log handlers run against mocks of the firmware rules (address and undefined-behavior sanitizers) | **PASS** for all 22 scenarios. The previous source fails 16 of the 21 that apply to it, including decoding inside the capture interrupt |
+| New Rust tests run against copies with the relay idle limit, backoff threshold or Marauder argument check removed | **PASS**: each copy fails its test |
+| New structural check run against the previous companion source | **PASS**: rejected |
+| `make ci` (macOS, Rust 1.100.1, Python 3.12) | **PASS**: 15/15 structural checks; 7,264 codec assertions; 31/31 Rust tests by default and 14/14 relay tests with `tray`; Clippy, rustfmt, ruff and mypy clean; release relay build |
+| `make security` | **PASS**: no findings |
+
+**Not run:** the ESP Xtensa and FAP SDK builds, and any physical device. The WiFi reconnection in `main.rs` was checked only against the driver source. The floating-point `sscanf` failure in `ir_tx_raw` was inferred from the firmware's build flags, not reproduced. The host mocks model the firmware; they do not replace a radio or Bluetooth test.
+
+## MCP 2026-07-28 — 2026-12-23
+
+The board and the relay moved from MCP 2025-11-25 to 2026-07-28, following the published specification and its `schema.json`. Earlier sections of this file describe the state before this change.
+
+| Check | Outcome |
+|---|---|
+| `mcp/transport/streamable.rs` compiled unchanged on the host against the real `embedded-svc` 0.29 traits and a stand-in for the ESP HTTP server (scratch harness, not in the repository) | **PASS**: no errors or warnings |
+| 23 checks each against that board server and against the release relay with a WebSocket device around a mock Flipper: the results and most errors validated against the official schema, headers, versions, removed methods, credentials and `Origin` | **PASS**; only the valid tool calls reached the mock device |
+| `scripts/test-connection.py` against both | **PASS** |
+| Claude Code 2.1.282 `mcp list` against both | **PASS**: connected. This covers discovery and the tool list, not a tool call |
+| Copies of the source with one of the six new checks removed (tool name, method and version header, body metadata, relay header check, repeated headers) | **PASS**: each copy fails a test |
+| `make ci` (macOS, Rust 1.100.1, Python 3.12) | **PASS**: 16/16 structural checks; 7,264 codec assertions; 36/36 Rust tests by default and 15/15 relay tests with `tray`; Clippy, rustfmt, ruff and mypy clean; release relay build |
+| `make security` | **PASS**: no findings |
+
+**Not run:** the ESP Xtensa build and any physical device. The stand-in does not model the ESP server's memory or socket limits.
+
+## Mac app and release signing — 2026-12-24
+
+`Flipper MCP.app` was added for SoluxHub, and the release workflow moved to the five Apple secrets that every DevSolux repository uses, with Sigstore for every file in every run. All tests ran on macOS 27.3.1 (Apple silicon) with a temporary `HOME` and dummy tokens. Nothing was installed, published or released.
+
+| Check | Outcome |
+|---|---|
+| `make app`, then SoluxHub's own package check with bundle ID, version and repository | **PASS**: accepted once cosign signs it. The only thing it misses is the Sigstore bundle, which exists only in the workflow |
+| First start without a settings file, from the packed app | **PASS**: `relay.env` created from the example with mode `600`, its folder with `700`; the menu names both missing tokens; the app writes nothing into its bundle |
+| **Quit** in the menu, a quit request from macOS and `SIGTERM`, each while a mock board still worked on a request | **PASS**: the client got its answer after 3 to 5 seconds, then the process ended with exit 0. No process and no open port remained, and no token was in the log |
+| The menu items were triggered through AppKit by a test library loaded into the app (scratch harness, not in the repository), not with the mouse. The call to the text editor was recorded, not run | **PASS** |
+| Opened with `open`; hardened runtime (signed without a name); settings file readable by others | **PASS**: starts and quits; the relay refuses the file and the menu says why |
+| Arguments, a link to the program in the bundle, and the plain binary | **PASS**: command line behavior as before |
+| Every `run:` block of `release.yml` from the version check to the draft, with stand-ins for `cosign`, `gh`, `security`, `xcrun` and the secrets | **PASS** for the three signing cases, an Apple ID without a certificate, and refreshing a draft. Half a login, half a certificate, an unreadable certificate, no valid identity, the wrong team, a refusal by Apple, a permanent Sigstore failure and a published release each stop the run |
+| `scripts/release/apple.sh sign` with the real `security` and `codesign` and a self-made certificate, in a temporary keychain | **PASS**: refused as untrusted; with that question skipped, signed with hardened runtime and timestamp and then refused because of the team. The keychain was removed again |
+| The previous relay with `--tray`, asked by macOS to quit while a request ran | It ended at once and the client lost its answer, which confirms the fix |
+| `make ci` (macOS, Rust 1.100.1, Python 3.12) | **PASS**: 17/17 structural checks; 7,264 codec assertions; 36/36 Rust tests by default and 17/17 relay tests with `tray`; Clippy, rustfmt, ruff and mypy clean; release relay build |
+| `make security` | **PASS**: no findings |
+
+**Not run:** the workflow on GitHub; a real Developer ID signature, notarization and ticket; real cosign signing; installation and an update through SoluxHub; macOS 11, which `Info.plist` names because the program is built for it; the Linux tray build. The app icon comes from a 256-pixel image, while Apple's largest size is 1024 pixels.
+
+## Release contract — 2026-12-24
+
+The release workflow was rebuilt to publish a complete release in one step, with Macs with Intel and disk images as new targets, and the full checks moved from the pre-push hook to `make release-check`. Everything ran on macOS 27.3 (Apple silicon), while other builds used all processor cores. No tag, release, workflow run, commit or push was made in this repository, and no real secret was used.
+
+| Check | Outcome |
+|---|---|
+| `make ci` | **PASS**: 17/17 structural checks; 7,264 codec assertions; 36/36 Rust tests by default and 17/17 relay tests with `tray`; rustfmt, ruff, mypy, shellcheck and Clippy clean; release relay build. 10 minutes on the busy Mac |
+| `make security` | **PASS**: no leaks, 0 HIGH/CRITICAL, no findings from actionlint and zizmor (`auditor`, online). One finding is accepted in `.github/zizmor.yml` |
+| `make audit` | **PASS**: no known vulnerability. Four "unmaintained" notes (`chrono`, `zbus_names`, `zvariant`, `zvariant_derive`). Outdated: Rust 1.100.1 (1.101.0 exists), thiserror, uuid, tray-icon, generic-array, matchit |
+| Temporary copy with version 1.0.2: `make release-check`, then `make release-tag` | **PASS** in 175 seconds; the tag was created. It refused without a passed check, with an uncommitted file and on a later commit |
+| Git hook in that copy | **PASS**: 3.4 to 4.0 seconds, also for a commit with every changed file. Its first run found a long line in `tests/stand-ins/gh`, which `make py-lint` did not cover; it does now |
+| `make test-release`: 24 tests of the release scripts and the steps of the workflow, with stand-ins for Apple's tools, cosign, `gh` and the secrets | **PASS**: every signing case, incomplete and refused secrets, a weaker signature than before, wrong, missing and additional files, Sigstore and upload failures, a higher release in the meantime, and a manual run that selects a tag and publishes nothing |
+| Structural check, plus 15 negative mutations (other triggers, a second workflow, an unpinned action, wrong permissions, checkout in `sign`, no timeout, other runner, other secret, pre-push hook and more) | **PASS**; every mutation rejected |
+| `make app` for both architectures | **PASS**: archive and disk image unpacked again; content, architecture, version and signature correct. The arm64 programs start and report 1.0.1. The Intel ones were **not started**: this Mac has no Rosetta |
+| The app started from the unpacked archive with a temporary `HOME` | **PASS**: creates its settings file with mode `600`, ends with exit 0 on `SIGTERM`, changes nothing in its bundle |
+| Static Linux aarch64 program, packed and started in an `ubuntu:24.04` container without network | **PASS**: reports 1.0.1 |
+
+**Not run:** the workflow on GitHub; Developer ID signature, notarization and ticket with real credentials; Sigstore's keyless signature and GitHub's attestation; the Intel programs; the Linux x86_64 program; SoluxHub's own check of the packages.
+
+## Languages of the menu — 2026-12-25
+
+The tray menu got six languages. Everything ran on macOS 27.3 (Apple silicon). The real app was a copy with its own bundle ID, a temporary `HOME` and dummy tokens; the preferred languages were set for that ID only, never for the user. A test library loaded into the app (not in the repository) read the menu, triggered its items through AppKit and took pictures.
+
+| Check | Outcome |
+|---|---|
+| `./scripts/test.sh` | **PASS**: 17/17 structural checks; 7,264 codec assertions; Rust tests by default and with `tray`; Clippy clean |
+| New unit tests: choice of the language, saved setting, failed save, six complete catalogs with equal placeholders, form of address, direction of Arabic, fallback for one missing message | **PASS** |
+| Real app with `it-IT, de-AT, fr-FR`, then `tr-TR` while it ran | **PASS**: German, then Turkish as soon as the menu opened |
+| French chosen, restart with a German system, then Automatic, then a restart with an Arabic system | **PASS**: French stayed; German at once; Arabic after the restart; the settings file was the same as before the first choice |
+| Arabic: menu, submenu, status and error with an address and a setting name | **PASS**: mirrored; address and name keep their order |
+| Write-protected settings file | **PASS**: the language applies, the menu says that it is not saved, the file is unchanged. Writable again, **Restart** saved it |
+| Three switches with an open connection to the relay | **PASS**: the relay did not restart and answered on that connection |
+
+**Not run:** the Linux tray, also not compiled; real key presses and VoiceOver in the menu, which are AppKit's own; a review of the translations by native speakers.
+
+## Dependency update — 2026-12-25
+
+`cargo update` moved 11 crates: thiserror 2.0.21 → 2.0.24, uuid 1.29.3 → 1.30.0, the wasm-bindgen family by one patch, and tray-icon 0.28.0 → 0.29.0, whose only API change is a new field of a click event that the tray does not use. The release builds with Rust 1.101.0 instead of 1.100.1; the checksum of its manifest matches the published one. The Python tools, every GitHub Action, cosign and both ESP managed components were already on their latest release.
+
+| Check (macOS 27.3, Apple silicon) | Outcome |
+|---|---|
+| `./scripts/test.sh` with Rust 1.101.0 | **PASS**: 17/17 structural checks; Rust tests by default and with `tray`; Clippy clean |
+| `cargo check` of the workspace with `tray` and Rust 1.100.0, the version of the `esp` toolchain | **PASS** |
+| `./scripts/build-relay.sh`; `make app` for both architectures; start and `SIGTERM` of the arm64 app with a temporary `HOME` | **PASS**. The Intel programs were not started: this Mac has no Rosetta |
+| `make fmt-check`, `make py-lint`, `make workflow-lint`, `make test-release` | **PASS** |
+| `cargo audit` | **PASS**: no known vulnerability. Four "unmaintained" notes as before (`chrono`, `zbus_names`, `zvariant`, `zvariant_derive`) |
+
+**Held back:** matchit 0.8.4 and generic-array 0.14.7, which axum and crypto-common require in exactly these versions, and ESP-IDF v5.2.5 for the reason given in `docs/BUILD.md`. **Not run:** the ESP Xtensa build and the Linux builds.
+
+## Menu after Apple's guidelines — 2026-12-25
+
+The menu, its icon and the app icon follow Apple's Human Interface Guidelines as of December 2026. Everything ran on macOS 27.3 (Apple silicon), the real app as a copy with its own bundle ID, a temporary `HOME`, dummy tokens and its own port. A test library loaded into the app (not in the repository) read the menu, triggered its items through AppKit and took pictures. The source version went from 1.0.1, which was never released, back to 1.0.0 at the maintainer's request. The published `v1.0.0` is unchanged and has an older source.
+
+| Check | Outcome |
+|---|---|
+| `./scripts/test.sh` | **PASS**: 17/17 structural checks; 7,264 codec assertions; Rust tests by default and with `tray`; Clippy clean |
+| New unit test: dot, title, details, and **Start** or **Restart** for a running relay, a refused restart and a failed start | **PASS** |
+| `make fmt-check`, `make py-lint`, `make shell-lint`, `make test-release` | **PASS**; the release test first found old mentions of 1.0.0 that looked like forgotten copies, now reworded |
+| `./scripts/build-relay.sh`, `make app` for Apple silicon | **PASS** |
+| First start, running, refused restart, failed start, **Start**, **Quit** in the packed app | **PASS**: dot, texts and item names fit each state; the relay answered during a refused restart; Quit ended the app |
+| Pictures: dark in English, German and Arabic, light in English; notice for a language that is not saved | **PASS**: texts wrap and align with the items, Arabic is mirrored |
+| App icon as macOS draws it at 512, 128, 64, 32 and 16 points | **PASS** at every size, after images below 64 pixels were left out: macOS framed those in gray |
+| Icon in the menu bar | **PASS**: one-color template image of 18 points, dimmed while no relay runs, with the state as its accessibility label |
+
+**Not run:** real key presses for ⌘R, ⌘, and ⌘Q; VoiceOver itself; macOS versions before 27, where the state may start up to two points beside the other items; the Linux tray, also not compiled; the Intel app; firmware and FAP builds with the changed version; a review of the translations by native speakers.

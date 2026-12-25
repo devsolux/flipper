@@ -1,0 +1,9 @@
+# Accepted findings of zizmor, each with its reason and the date of the next review.
+rules:
+  secrets-outside-env:
+    config:
+      # Only a fork uses these two, and only when Sigstore does not sign there. This repository does
+      # not set them, and a fork does not get its environments. Next review: 2027-06-24.
+      allow:
+        - COSIGN_PRIVATE_KEY
+        - COSIGN_PASSWORD

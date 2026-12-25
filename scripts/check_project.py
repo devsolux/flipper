@@ -4,21 +4,44 @@
 import ast
 import collections
 import json
+import plistlib
 import re
+import struct
+import subprocess
+import sys
 import tomllib
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.0"
 APP_NAME = "Flipper MCP"
 APP_ID = "com.devsolux.flipper"
 # Generated or third-party trees (virtualenv, build output, caches) are not project files.
-SKIP_DIRS = {".git", ".venv", "target", ".embuild", ".mypy_cache", ".ruff_cache", "__pycache__"}
+SKIP_DIRS = {
+    ".git",
+    ".venv",
+    "build",
+    "dist",
+    "target",
+    ".embuild",
+    ".mypy_cache",
+    ".ruff_cache",
+    "__pycache__",
+}
 
 
 def read(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
+
+
+VERSION = tomllib.loads(read("Cargo.toml"))["workspace"]["package"]["version"]
+
+
+def job(workflow: str, name: str) -> str:
+    match = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  \w+:\n|\Z)", workflow)
+    if match is None:
+        raise AssertionError(f"No job {name}")
+    return match[1]
 
 
 def project_files(suffix: str) -> list[Path]:
@@ -42,11 +65,13 @@ class ProjectChecks(unittest.TestCase):
     def setUp(self) -> None:
         self.manifest = json.loads(read("config/capabilities.json"))
 
-    def test_01_toml_parses_and_workspace_version_is_inherited(self) -> None:
+    def test_01_toml_parses_and_the_version_is_the_same_everywhere(self) -> None:
         for path in project_files(".toml"):
             tomllib.loads(path.read_text())
         workspace = tomllib.loads(read("Cargo.toml"))
-        self.assertEqual(workspace["workspace"]["package"]["version"], VERSION)
+        tool = [sys.executable, str(ROOT / "scripts/release/version.py"), "check"]
+        checked = subprocess.run(tool, capture_output=True, text=True, check=False)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
         self.assertEqual(workspace["workspace"]["members"], ["firmware", "relay"])
         for member in ("firmware", "relay"):
             package = tomllib.loads(read(f"{member}/Cargo.toml"))["package"]
@@ -169,57 +194,62 @@ class ProjectChecks(unittest.TestCase):
             self.assertNotIn('name: "execute_command"', source, str(source_path))
         self.assertNotIn("tx_from_file", read("flipper-app/flipper_mcp.c"))
 
-    def test_09_no_automatic_publishing_or_write_permissions(self) -> None:
-        # Local-first CI: tests and scans run via the Makefile and .pre-commit-config.yaml.
-        # Workflows are tag/manual release jobs only: read-only defaults, write scopes granted
-        # per job (contents for the draft release, id-token for Sigstore), SHA-pinned actions,
-        # no overlapping runs, and a release is only ever created as a draft.
-        self.assertFalse((ROOT / ".github/workflows/ci.yml").exists())
+    def test_09_github_only_releases(self) -> None:
+        # Tests and scans run locally: the Makefile and .pre-commit-config.yaml.
+        workflows = [path.name for path in (ROOT / ".github/workflows").iterdir()]
+        self.assertEqual(workflows, ["release.yml"])
         self.assertFalse((ROOT / ".github/dependabot.yml").exists())
-        for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
-            source, name = path.read_text(), str(path.relative_to(ROOT))
-            self.assertIn(
-                "\npermissions:\n  contents: read\n", source, f"{name}: read-only default"
-            )
-            self.assertIn("\nconcurrency:\n", source, f"{name}: concurrency group")
-            for line in source.splitlines():
-                if re.match(r"\s*[a-z-]+:\s*write\b", line):
-                    self.assertTrue(
-                        line.startswith("      "), f"{name}: write outside a job: {line}"
-                    )
-                    self.assertIn(line.split(":")[0].strip(), {"contents", "id-token"}, name)
-            for prohibited in (
-                "aws s3",
-                "gsutil",
-                "upload-cloud-storage",
-                "publish-relay",
-                "espflash flash",
-                "schedule:",
-                "pull_request",
-                "workflow_run",
-                "branches:",
-                "branches-ignore:",
-                "secrets: inherit",
-                "persist-credentials: true",
-            ):
-                self.assertNotIn(prohibited, source, f"{name}: {prohibited}")
-            if "push:" in source:
-                self.assertIn("tags:", source, f"{name}: push trigger must be tag-only")
-            for ref in re.findall(r"uses:\s*([^\s#]+)", source):
-                self.assertRegex(ref, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$", f"{name}: unpinned {ref}")
-            if "contents: write" in source:
-                self.assertIn(
-                    "scripts/release/draft.sh", source, f"{name}: releases go via draft.sh"
-                )
-        draft = read("scripts/release/draft.sh")
-        self.assertIn("--draft", draft)
-        self.assertNotRegex(draft, r"--draft=false|--latest|release edit[^\n]*--draft")
+        workflow = read(".github/workflows/release.yml")
+        triggers = workflow.split("\non:\n")[1].split("\n\n")[0]
+        self.assertEqual(triggers, '  push:\n    tags: ["v*"]\n  workflow_dispatch:')
+        self.assertIn("\npermissions:\n  contents: read\n", workflow)
+        self.assertIn(
+            "\n  group: release-${{ github.ref }}\n  cancel-in-progress: false\n", workflow
+        )
+        jobs = re.findall(r"(?m)^  (\w+):\n    name:", workflow)
+        self.assertEqual(jobs, ["prepare", "build", "collect", "sign", "publish"])
+        self.assertEqual(workflow.count("    timeout-minutes: "), len(jobs))
+        self.assertIn("      fail-fast: false\n", job(workflow, "build"))
+        write = {
+            name: re.findall(r"(?m)^ +([a-z-]+): write\b", job(workflow, name)) for name in jobs
+        }
+        self.assertEqual(
+            {name: scopes for name, scopes in write.items() if scopes},
+            {"sign": ["id-token", "attestations"], "publish": ["contents"]},
+        )
+        # The two jobs that can write run no code from the repository.
+        for name in ("sign", "publish"):
+            for forbidden in ("actions/checkout", "scripts/", "actions/cache"):
+                self.assertNotIn(forbidden, job(workflow, name), name)
+        self.assertIn(
+            "    if: github.event_name == 'push' && github.ref_type == 'tag'\n",
+            job(workflow, "publish"),
+        )
+        self.assertEqual(
+            workflow.count("actions/checkout@"), workflow.count("persist-credentials: false")
+        )
+        uploads = workflow.count("actions/upload-artifact@")
+        self.assertEqual(uploads, workflow.count("if-no-files-found: error"))
+        self.assertEqual(uploads, workflow.count("retention-days: 5"))
+        for ref in re.findall(r"uses:\s*(.*)", workflow):
+            self.assertRegex(ref, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v[0-9.]+$")
+        for script in re.findall(r"(?m)^        run: \|\n((?:          .*\n|\n)+)", workflow):
+            self.assertNotIn("${{", script, "values reach a script through env")
+
+        # The full checks run before a release, not for a commit or a push.
+        hooks = read(".pre-commit-config.yaml")
+        self.assertIn("default_install_hook_types: [pre-commit]\n", hooks)
+        for forbidden in ("pre-push", "make ci", "make security", "make test"):
+            self.assertNotIn(forbidden, hooks)
+        self.assertTrue(read("CLAUDE.md").startswith("@AGENTS.md\n"))
+        self.assertIn("\n## Checks and releases\n", read("AGENTS.md"))
         for script in (
             "scripts/build.sh",
             "scripts/build-relay.sh",
             "Makefile",
             ".pre-commit-config.yaml",
-            *(str(p.relative_to(ROOT)) for p in sorted((ROOT / "scripts/release").glob("*.sh"))),
+            ".github/workflows/release.yml",
+            *(str(p.relative_to(ROOT)) for p in sorted((ROOT / "scripts/release").glob("*.*"))),
         ):
             self.assertNotIn("espflash flash", read(script), script)
         self.assertNotIn(
@@ -281,15 +311,30 @@ class ProjectChecks(unittest.TestCase):
         icon = (ROOT / "assets/flipper.png").read_bytes()
         self.assertEqual(icon[:8], b"\x89PNG\r\n\x1a\n")
         self.assertFalse((ROOT / "flipper.png").exists(), "the icon lives in assets/")
+        # Drawn from the project icon: the Mac app in Apple's size, and one shape for its menu bar.
+        for name, side, user in (
+            ("app-icon.png", 1024, "scripts/release/bundle.sh"),
+            ("menu-bar.png", 36, "relay/src/tray.rs"),
+        ):
+            image = (ROOT / "assets" / name).read_bytes()
+            self.assertEqual(image[:8] + image[16:24], icon[:8] + struct.pack(">II", side, side))
+            self.assertIn(f"assets/{name}", read(user))
         self.assertIn('include_bytes!("../../assets/flipper.png")', read("relay/src/tray.rs"))
         workflow = read(".github/workflows/release.yml")
-        labels = re.findall(r"\b(ubuntu-[\w.-]+)", workflow)
-        self.assertTrue(labels)
-        self.assertEqual(set(labels), {"ubuntu-24.04", "ubuntu-24.04-arm"})
-        self.assertIn("FEATURES: tray", workflow)
+        self.assertEqual(
+            set(re.findall(r"(?m)^ +(?:runs-on|runner): (.*)$", workflow)),
+            {
+                "${{ matrix.runner }}",
+                "ubuntu-24.04",
+                "ubuntu-24.04-arm",
+                "macos-26",
+                "macos-26-intel",
+            },
+        )
+        self.assertEqual(workflow.count("            features: tray"), 2)
         # Release notes come from the version's changelog section.
         self.assertRegex(read("CHANGELOG.md"), rf"(?m)^## {re.escape(VERSION)}( |$)")
-        self.assertIn('/notes.sh" "$dist" > "$notes"', read("scripts/release/draft.sh"))
+        self.assertIn('/changelog.sh" "$VERSION"', read("scripts/release/notes.sh"))
 
     def test_14_license_notices_ship_with_every_component(self) -> None:
         text = read("LICENSE")
@@ -307,6 +352,73 @@ class ProjectChecks(unittest.TestCase):
             self.assertTrue(package["license"]["workspace"])
         self.assertEqual(tomllib.loads(read("pyproject.toml"))["project"]["license"], "MIT")
         self.assertIn('"$ROOT/LICENSE"', read("scripts/release/package.sh"))
+
+    def test_15_companion_radio_and_parsing_invariants(self) -> None:
+        # No host build covers this file, and breaking any of these crashes or misleads.
+        source = read("flipper-app/flipper_mcp.c")
+        # The capture callback runs in an interrupt; the decoder allocates memory.
+        self.assertRegex(source, r"start_async_rx\(device, subghz_capture_cb, &capture\)")
+        self.assertNotRegex(source, r"start_async_rx\([^;]*subghz_receiver_decode")
+        # Loading a preset resets the radio and with it the frequency.
+        for call in ("subghz_devices_load_preset(", "subghz_devices_set_frequency("):
+            self.assertEqual(source.count(call), 1, call)
+        self.assertLess(
+            source.index("subghz_devices_load_preset("),
+            source.index("subghz_devices_set_frequency("),
+        )
+        # The firmware's newlib-nano scanf has no float support.
+        self.assertNotRegex(source, r"scanf\([^;]*%[0-9.]*[aefg]")
+        # Keyboard modifiers belong in the report's modifier byte, not among the key codes.
+        self.assertNotRegex(source, r"HID_KEYBOARD_[LR]_(CTRL|SHIFT|ALT|GUI)")
+
+    def test_16_mcp_version_and_header_checks(self) -> None:
+        match = re.search(r'PROTOCOL_VERSION: &str = "([0-9-]+)"', read("firmware/src/lib.rs"))
+        assert match is not None
+        version = match[1]
+        self.assertIn(f'PROTOCOL_VERSION = "{version}"', read("scripts/test-connection.py"))
+        self.assertIn(f"The server implements MCP `{version}`", read("docs/PROTOCOL.md"))
+        self.assertIn(f"badge/MCP-{version.replace('-', '--')}-", read("README.md"))
+        # Only the HTTP entry points see the headers, and no host build covers the board's.
+        for path in ("firmware/src/mcp/transport/streamable.rs", "relay/src/lib.rs"):
+            self.assertRegex(read(path), r"if let Err\(error\) = (protocol::)?check_http\(", path)
+
+    def test_17_mac_app_identity_and_release_signing(self) -> None:
+        info = plistlib.loads(read("scripts/release/Info.plist.in").encode())
+        self.assertEqual(info["CFBundleIdentifier"], APP_ID)
+        self.assertEqual((info["CFBundleName"], info["CFBundleDisplayName"]), (APP_NAME, APP_NAME))
+        self.assertEqual(info["CFBundleExecutable"], "flipper-mcp-relay")
+        self.assertEqual(info["CFBundleShortVersionString"], "@VERSION@")
+        self.assertIs(info["LSUIElement"], True)
+        # macOS lets the user choose another language for this app only among these.
+        self.assertEqual(info["CFBundleDevelopmentRegion"], "en")
+        catalogs = {path.stem for path in (ROOT / "relay/locales").glob("*.json")}
+        self.assertEqual(set(info["CFBundleLocalizations"]), catalogs)
+        self.assertIn(f'/{APP_NAME}.app"', read("scripts/release/bundle.sh"))
+        # SoluxHub finds the package by this name.
+        package = read("scripts/release/package.sh")
+        self.assertIn('"$out/Flipper-MCP-$version-$target.app.tar.gz"', package)
+        # The same names in every DevSolux repository, and no other stored secret.
+        workflow = read(".github/workflows/release.yml")
+        self.assertEqual(
+            set(re.findall(r"secrets\.(\w+)", workflow)),
+            {
+                "APPLE_ID",
+                "APPLE_PASSWORD",
+                "APPLE_TEAM_ID",
+                "APPLE_CERTIFICATE",
+                "APPLE_CERTIFICATE_PASSWORD",
+                "APPLE_API_KEY",
+                "APPLE_API_ISSUER",
+                "APPLE_API_PRIVATE_KEY",
+                "COSIGN_PRIVATE_KEY",
+                "COSIGN_PASSWORD",
+            },
+        )
+        # SoluxHub installs the updates; the app looks for none.
+        for path in (ROOT / "relay").rglob("*.rs"):
+            self.assertNotRegex(
+                path.read_text(), r"(?i)updater|check_for_update|soluxhub", path.name
+            )
 
 
 if __name__ == "__main__":

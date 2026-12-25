@@ -11,6 +11,9 @@ import urllib.request
 from http.client import HTTPMessage
 from typing import IO, Any
 
+PROTOCOL_VERSION = "2026-07-28"
+META = "io.modelcontextprotocol/"
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(
@@ -51,9 +54,14 @@ def main() -> None:
         parser.error("Set FLIPPER_MCP_TOKEN to the provisioned 64-character hexadecimal token")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
-    def request(method: str, params: dict[str, Any], identifier: int) -> Any:
+    def request(method: str, identifier: int) -> Any:
+        meta = {
+            f"{META}protocolVersion": PROTOCOL_VERSION,
+            f"{META}clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.0"},
+            f"{META}clientCapabilities": {},
+        }
         payload = json.dumps(
-            {"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}
+            {"jsonrpc": "2.0", "id": identifier, "method": method, "params": {"_meta": meta}}
         ).encode()
         req = urllib.request.Request(
             args.url,
@@ -63,7 +71,8 @@ def main() -> None:
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json",
                 "Accept": "application/json, text/event-stream",
-                "MCP-Protocol-Version": "2025-11-25",
+                "MCP-Protocol-Version": PROTOCOL_VERSION,
+                "Mcp-Method": method,
             },
         )
         with opener.open(req, timeout=50) as response:
@@ -73,26 +82,20 @@ def main() -> None:
         result = json.loads(body)
         if result.get("jsonrpc") != "2.0" or result.get("id") != identifier or "error" in result:
             raise ValueError("Unexpected or failed MCP response")
+        if result["result"].get("resultType") != "complete":
+            raise ValueError("Incomplete MCP result")
         return result["result"]
 
-    initialized = request(
-        "initialize",
-        {
-            "protocolVersion": "2025-11-25",
-            "capabilities": {},
-            "clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.0"},
-        },
-        1,
-    )
-    if initialized.get("protocolVersion") != "2025-11-25":
+    server = request("server/discover", 1)
+    if PROTOCOL_VERSION not in server["supportedVersions"]:
         raise ValueError("Unsupported server protocol version")
-    tools = request("tools/list", {}, 2)
-    print(
-        json.dumps(
-            {"serverInfo": initialized["serverInfo"], "tools": [t["name"] for t in tools["tools"]]},
-            indent=2,
-        )
-    )
+    tools = request("tools/list", 2)["tools"]
+    summary = {
+        "serverInfo": server["_meta"][f"{META}serverInfo"],
+        "supportedVersions": server["supportedVersions"],
+        "tools": [tool["name"] for tool in tools],
+    }
+    print(json.dumps(summary, indent=2))
     print("Read-only protocol check passed. No tools were executed.")
 
 

@@ -1,14 +1,22 @@
-use super::jsonrpc::{self, INVALID_PARAMS, JsonRpcRequest, METHOD_NOT_FOUND};
+use super::jsonrpc::{
+    self, INVALID_PARAMS, JsonRpcRequest, METHOD_NOT_FOUND, RpcError, SERVER_STOPPED,
+};
+use super::protocol::{self, CALL_TOOL, DISCOVER, LIST_TOOLS};
 use super::tools::ToolRegistry;
 use super::types::{ToolDefinition, ToolResult};
 use crate::{
     log_buffer::LogBuffer, marauder::MarauderDevice, security::ToolPolicy, uart::FlipperProtocol,
 };
 use anyhow::Result;
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// How long clients may reuse the tool list and the server description. The tools change only with
+/// the board's configuration or a failing adapter, and every call is checked again.
+const CACHE_TTL_MS: u32 = 60_000;
 
 pub struct McpServer {
     tools: ToolRegistry,
@@ -51,34 +59,35 @@ impl McpServer {
         match jsonrpc::parse_request(body) {
             Ok(request) => self.handle_parsed(request, writer),
             Err(error) => {
-                write_rpc_error(writer, &Value::Null, error.code, error.message)?;
+                write_error(writer, &error)?;
                 Ok(true)
             }
         }
     }
+    /// Answer a parsed request. Its body is checked here for every transport; HTTP transports have
+    /// to call `protocol::check_http` first, because only they see the headers.
     pub fn handle_parsed(
         &self,
         request: JsonRpcRequest,
         writer: &mut impl Write,
     ) -> std::io::Result<bool> {
-        let Some(id) = request.id else {
+        let Some(id) = &request.id else {
             return Ok(false);
         }; // Notifications never execute tools.
-        if !self.is_enabled() {
-            write_rpc_error(
-                writer,
-                &id,
-                -32000,
-                "Server is stopped by the local operator",
-            )?;
-            return Ok(true);
+        let outcome = protocol::check_request(&request).and_then(|()| {
+            if self.is_enabled() {
+                return Ok(());
+            }
+            let reason = "Server is stopped by the local operator";
+            Err(RpcError::new(Some(id), SERVER_STOPPED, reason))
+        });
+        match outcome {
+            Ok(()) => {
+                let params = request.params.as_ref().unwrap_or(&Value::Null);
+                self.dispatch(writer, id, &request.method, params)?
+            }
+            Err(error) => write_error(writer, &error)?,
         }
-        self.dispatch(
-            writer,
-            &id,
-            &request.method,
-            request.params.unwrap_or_else(|| json!({})),
-        )?;
         Ok(true)
     }
     fn dispatch(
@@ -86,70 +95,45 @@ impl McpServer {
         writer: &mut impl Write,
         id: &Value,
         method: &str,
-        params: Value,
+        params: &Value,
     ) -> std::io::Result<()> {
+        let invalid = |message: &str| RpcError::new(Some(id), INVALID_PARAMS, message);
         match method {
-            "initialize" => {
-                if params["protocolVersion"].as_str().is_none()
-                    || !params["capabilities"].is_object()
-                    || params["clientInfo"]["name"].as_str().is_none()
-                    || params["clientInfo"]["version"].as_str().is_none()
-                {
-                    return write_rpc_error(
-                        writer,
-                        id,
-                        INVALID_PARAMS,
-                        "initialize requires protocolVersion, capabilities and clientInfo",
-                    );
-                }
-                write_result(
-                    writer,
-                    id,
-                    &json!({"protocolVersion": crate::PROTOCOL_VERSION,
-                    "capabilities": {"tools": {}}, "serverInfo": {"name": "flipper-mcp", "version": crate::VERSION}}),
-                )
+            DISCOVER => {
+                let description = json!({
+                    "supportedVersions": [crate::PROTOCOL_VERSION],
+                    "capabilities": {"tools": {}},
+                });
+                write_result(writer, id, &Cacheable::new(description))
             }
-            "ping" => write_result(writer, id, &json!({})),
-            "tools/list" => {
+            LIST_TOOLS => {
                 if params.get("cursor").is_some() {
-                    return write_rpc_error(
-                        writer,
-                        id,
-                        INVALID_PARAMS,
-                        "Pagination is not supported",
-                    );
+                    return write_error(writer, &invalid("Pagination is not supported"));
                 }
-                // Serialize tool-by-tool rather than construct a second catalog Value tree.
-                write!(writer, "{{\"jsonrpc\":\"2.0\",\"id\":")?;
-                serde_json::to_writer(&mut *writer, id)?;
-                writer.write_all(b",\"result\":{\"tools\":[")?;
-                for (index, tool) in self.list_tool_definitions().iter().enumerate() {
-                    if index != 0 {
-                        writer.write_all(b",")?;
-                    }
-                    serde_json::to_writer(&mut *writer, tool)?;
-                }
-                writer.write_all(b"]}}")
+                let tools = self.list_tool_definitions();
+                write_result(writer, id, &Cacheable::new(ToolList { tools }))
             }
-            "tools/call" => {
+            CALL_TOOL => {
                 let Some(name) = params["name"].as_str() else {
-                    return write_rpc_error(writer, id, INVALID_PARAMS, "Missing tool name");
+                    return write_error(writer, &invalid("Missing tool name"));
                 };
                 let args = params
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                let result = if name == "marauder_protocol_info"
-                    && self.marauder_available.load(Ordering::Acquire)
-                {
-                    if !args.as_object().is_some_and(|a| a.is_empty()) {
-                        return write_rpc_error(
-                            writer,
-                            id,
-                            INVALID_PARAMS,
-                            "marauder_protocol_info accepts no arguments",
-                        );
-                    }
+                let marauder = name == "marauder_protocol_info"
+                    && self.marauder_available.load(Ordering::Acquire);
+                // MCP: an unknown or disabled tool or a malformed call is a protocol error. Bad
+                // argument values are a tool error, so that a model can read and correct them.
+                if !marauder && let Err(error) = self.tools.permitted(name) {
+                    return write_error(writer, &invalid(&error.to_string()));
+                }
+                let Some(fields) = args.as_object() else {
+                    return write_error(writer, &invalid("arguments must be an object"));
+                };
+                let result = if marauder && !fields.is_empty() {
+                    ToolResult::error("marauder_protocol_info accepts no arguments")
+                } else if marauder {
                     match self
                         .marauder
                         .as_ref()
@@ -165,9 +149,6 @@ impl McpServer {
                         None => ToolResult::error("DEVICE_BUSY"),
                     }
                 } else {
-                    if let Err(error) = self.tools.validate_call(name, &args) {
-                        return write_rpc_error(writer, id, INVALID_PARAMS, &error.to_string());
-                    }
                     self.tools.call_tool(name, &args)
                 };
                 // Never log arguments, credentials, captures, or tool result contents.
@@ -178,7 +159,10 @@ impl McpServer {
                 ));
                 write_result(writer, id, &result)
             }
-            _ => write_rpc_error(writer, id, METHOD_NOT_FOUND, "Method not supported"),
+            _ => write_error(
+                writer,
+                &RpcError::new(Some(id), METHOD_NOT_FOUND, "Method not found"),
+            ),
         }
     }
     pub fn list_tool_definitions(&self) -> Vec<ToolDefinition> {
@@ -198,26 +182,63 @@ impl McpServer {
             .collect()
     }
 }
+#[derive(Serialize)]
+struct ToolList {
+    tools: Vec<ToolDefinition>,
+}
+/// A result that clients may reuse. It depends on this board's configuration, so shared caches may
+/// not hand it to other callers.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Cacheable<T> {
+    #[serde(flatten)]
+    result: T,
+    ttl_ms: u32,
+    cache_scope: &'static str,
+}
+impl<T> Cacheable<T> {
+    fn new(result: T) -> Self {
+        Self {
+            result,
+            ttl_ms: CACHE_TTL_MS,
+            cache_scope: "private",
+        }
+    }
+}
+/// Serialize straight into the writer: neither the catalog nor a tool's output is built up as a
+/// second JSON tree in the board's memory.
 fn write_result(
     writer: &mut impl Write,
     id: &Value,
-    result: &impl serde::Serialize,
+    result: &impl Serialize,
 ) -> std::io::Result<()> {
-    writer.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":")?;
-    serde_json::to_writer(&mut *writer, id)?;
-    writer.write_all(b",\"result\":")?;
-    serde_json::to_writer(&mut *writer, result)?;
-    writer.write_all(b"}")
+    #[derive(Serialize)]
+    struct Complete<'a, T> {
+        #[serde(rename = "resultType")]
+        result_type: &'static str,
+        #[serde(rename = "_meta")]
+        meta: Value,
+        #[serde(flatten)]
+        result: &'a T,
+    }
+    #[derive(Serialize)]
+    struct Response<'a, T> {
+        jsonrpc: &'static str,
+        id: &'a Value,
+        result: Complete<'a, T>,
+    }
+    let server_info = json!({"name": "flipper-mcp", "version": crate::VERSION});
+    let response = Response {
+        jsonrpc: "2.0",
+        id,
+        result: Complete {
+            result_type: "complete",
+            meta: json!({"io.modelcontextprotocol/serverInfo": server_info}),
+            result,
+        },
+    };
+    serde_json::to_writer(writer, &response).map_err(std::io::Error::from)
 }
-pub fn write_rpc_error(
-    writer: &mut impl Write,
-    id: &Value,
-    code: i32,
-    message: &str,
-) -> std::io::Result<()> {
-    serde_json::to_writer(
-        writer,
-        &json!({"jsonrpc":"2.0", "id":id, "error":{"code":code,"message":message}}),
-    )
-    .map_err(std::io::Error::from)
+pub fn write_error(writer: &mut impl Write, error: &RpcError) -> std::io::Result<()> {
+    serde_json::to_writer(writer, &error.to_json()).map_err(std::io::Error::from)
 }

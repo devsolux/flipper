@@ -9,3 +9,5 @@ Provision `/ext/apps_data/flipper_mcp/config.txt` using `../config/config.exampl
 Build with a selected, recorded official Flipper SDK using its `ufbt`/FBT command. This update was **not** compiled against a Flipper SDK, and native API/export compatibility still needs verification. `application.fam` records 1.0.0; the binary manifest's major/minor encoding cannot represent a separate patch field.
 
 See [architecture](../docs/ARCHITECTURE.md), [wire contracts](../docs/PROTOCOL.md), [build/release gates](../docs/BUILD.md), and [validation evidence](../VALIDATION.md). Do not add pseudo-C registration, hidden building-management aliases, raw RF C2, or unrestricted filesystem access.
+
+Licensed under [MIT](LICENSE).

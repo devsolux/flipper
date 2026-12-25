@@ -4,6 +4,7 @@ pub mod log_buffer;
 pub mod marauder;
 pub mod mcp;
 pub mod modules;
+pub mod retry;
 pub mod security;
 pub mod uart;
 
@@ -13,6 +14,6 @@ pub mod tunnel;
 pub mod wifi;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const PROTOCOL_VERSION: &str = "2025-11-25";
+pub const PROTOCOL_VERSION: &str = "2026-07-28";
 pub const MAX_REQUEST_BYTES: usize = 16 * 1024;
 pub const MAX_RESPONSE_BYTES: usize = 64 * 1024;

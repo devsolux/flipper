@@ -1,11 +1,16 @@
 use crate::{
-    MAX_REQUEST_BYTES, PROTOCOL_VERSION, VERSION,
-    mcp::{McpServer, jsonrpc},
+    MAX_REQUEST_BYTES, VERSION,
+    mcp::{
+        McpServer,
+        jsonrpc::{self, RpcError},
+        protocol,
+        server::write_error,
+    },
     security,
 };
 use anyhow::{Context, Result};
 use esp_idf_svc::http::Method;
-use esp_idf_svc::http::server::{Configuration, EspHttpServer};
+use esp_idf_svc::http::server::{Configuration, EspHttpConnection, EspHttpServer, Request};
 use esp_idf_svc::io::Write;
 use std::sync::Arc;
 
@@ -28,6 +33,15 @@ where
             .flush()
             .map_err(|error| std::io::Error::other(error.to_string()))
     }
+}
+fn reject(request: Request<&mut EspHttpConnection<'_>>, error: &RpcError) -> Result<()> {
+    let (status, reason) = match error.http_status() {
+        404 => (404, "Not Found"),
+        status => (status, "Bad Request"),
+    };
+    let response = request.into_response(status, Some(reason), JSON_HEADERS)?;
+    write_error(&mut StdIoWriter(response), error)?;
+    Ok(())
 }
 pub fn start_http_server(server: Arc<McpServer>, token: String) -> Result<EspHttpServer<'static>> {
     security::validate_token(&token)?;
@@ -58,7 +72,7 @@ pub fn start_http_server(server: Arc<McpServer>, token: String) -> Result<EspHtt
             request.into_response(415, Some("Unsupported Media Type"), JSON_HEADERS)?;
             return Ok(());
         }
-        let version_ok = request.header("MCP-Protocol-Version") == Some(PROTOCOL_VERSION);
+        let headers = protocol::Headers::read(|name| request.header(name));
         let mut body = Vec::new();
         let mut chunk = [0u8; 1024];
         loop {
@@ -84,23 +98,16 @@ pub fn start_http_server(server: Arc<McpServer>, token: String) -> Result<EspHtt
         let parsed = match jsonrpc::parse_request(body) {
             Ok(parsed) => parsed,
             Err(error) => {
-                let response = request.into_response(400, Some("Bad Request"), JSON_HEADERS)?;
-                crate::mcp::server::write_rpc_error(
-                    &mut StdIoWriter(response),
-                    &serde_json::Value::Null,
-                    error.code,
-                    error.message,
-                )?;
-                return Ok(());
+                return reject(request, &error);
             }
         };
-        if parsed.method != "initialize" && !version_ok {
-            request.into_response(400, Some("MCP-Protocol-Version required"), JSON_HEADERS)?;
-            return Ok(());
-        }
         if parsed.id.is_none() {
+            // MCP defines no client notification over HTTP; none is ever acted on.
             request.into_response(202, Some("Accepted"), &[])?;
             return Ok(());
+        }
+        if let Err(error) = protocol::check_http(&parsed, &headers) {
+            return reject(request, &error);
         }
         let response = request.into_response(200, Some("OK"), JSON_HEADERS)?;
         post_server.handle_parsed(parsed, &mut StdIoWriter(response))?;

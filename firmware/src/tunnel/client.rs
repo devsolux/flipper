@@ -1,5 +1,7 @@
 //! One authenticated, outbound WSS connection. No inbound remote shell.
-use crate::{MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, mcp::McpServer, security::validate_token};
+use crate::{
+    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, mcp::McpServer, retry::Backoff, security::validate_token,
+};
 use anyhow::{Result, ensure};
 use esp_idf_svc::ws::client::{EspWebSocketClient, EspWebSocketClientConfig, WebSocketEventType};
 use std::{
@@ -9,8 +11,11 @@ use std::{
         mpsc,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
+
+/// DNS, TCP, TLS and the upgrade each have their own shorter timeout; this bounds the total.
+const CONNECT_DEADLINE: Duration = Duration::from_secs(60);
 
 pub fn start_tunnel(
     url: String,
@@ -31,13 +36,13 @@ pub fn start_tunnel(
         .name("mcp-relay".into())
         .stack_size(12 * 1024)
         .spawn(move || {
-            let mut backoff = 2u64;
+            let mut backoff = Backoff::default();
             loop {
+                let started = Instant::now();
                 let _ = run_session(&url, &token, &device, &server, &connected);
                 connected.store(false, Ordering::Release);
                 // Back off after clean closes too; never busy-loop against an unavailable relay.
-                thread::sleep(Duration::from_secs(backoff));
-                backoff = (backoff * 2).min(60);
+                thread::sleep(backoff.after(started.elapsed()));
             }
         })?;
     Ok(())
@@ -97,9 +102,16 @@ fn run_session(
                     WebSocketEventType::Binary(_) => callback_failed.store(true, Ordering::Release),
                     _ => {} // SDK sends ping/pong itself; send(FrameType::Ping) is unsupported.
                 },
+                // The bindings report events they do not know as ESP_ERR_INVALID_ARG. The
+                // component sends such lifecycle events (BEGIN) before the connection is up;
+                // they carry no data. Once connected, every error ends the session.
+                Err(error)
+                    if error.0.code() == esp_idf_svc::sys::ESP_ERR_INVALID_ARG
+                        && !callback_connected.load(Ordering::Acquire) => {}
                 Err(_) => callback_failed.store(true, Ordering::Release),
             }
         })?;
+    let deadline = Instant::now() + CONNECT_DEADLINE;
     while !failed.load(Ordering::Acquire) {
         match rx.recv_timeout(Duration::from_millis(200)) {
             Ok(body) => {
@@ -112,7 +124,11 @@ fn run_session(
                     client.send(esp_idf_svc::ws::FrameType::Text(false), &response)?;
                 }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            // A client that cannot start may report nothing but lifecycle events.
+            Err(mpsc::RecvTimeoutError::Timeout) => ensure!(
+                connected.load(Ordering::Acquire) || Instant::now() < deadline,
+                "relay connection timed out"
+            ),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }

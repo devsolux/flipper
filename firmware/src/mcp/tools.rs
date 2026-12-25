@@ -15,8 +15,8 @@ impl ToolRegistry {
             modules: ModuleRegistry::new(protocol, policy)?,
         })
     }
-    pub fn validate_call(&self, name: &str, args: &Value) -> Result<()> {
-        self.modules.validate_call(name, args)
+    pub fn permitted(&self, name: &str) -> Result<&ToolDefinition> {
+        self.modules.permitted(name)
     }
     pub fn call_tool(&self, name: &str, args: &Value) -> ToolResult {
         self.modules.call_tool(name, args)

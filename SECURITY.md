@@ -6,7 +6,7 @@ This source baseline is for explicitly authorized hardware on a controlled netwo
 
 The board listens on plaintext HTTP. A bearer token does **not** encrypt traffic: another party able to observe that LAN may recover the token and commands. Do not expose port 8080 to the Internet or use an untrusted WLAN. Remote clients require HTTPS through a correctly configured TLS reverse proxy; the board connects to `wss://.../tunnel` with certificate/hostname verification. SNTP is initialized for TLS time validation. End-to-end certificate and reconnect behavior must still be tested on the actual firmware.
 
-The relay defaults to loopback. Non-loopback binding requires explicit `FLIPPER_MCP_ALLOW_NETWORK_BIND=true` and still requires network isolation/TLS. There is no automatic proxy, ACME setup or cloud deployment. Provision a different relay client token from the device token. A relay settings file (`--env-file`) must be private to its owner (`chmod 600`); the relay refuses group- or world-readable files, and its errors name keys and line numbers, never values. The board's `api_token` is also its tunnel device token in this revision: local token holders are therefore trusted at the device-authentication boundary as well.
+The relay defaults to loopback. Non-loopback binding requires explicit `FLIPPER_MCP_ALLOW_NETWORK_BIND=true` and still requires network isolation/TLS. There is no automatic proxy, ACME setup or cloud deployment. Provision a different relay client token from the device token. A relay settings file (`--env-file`) must be private to its owner (`chmod 600`); the relay refuses group- or world-readable files, and its errors name keys and line numbers, never values. The Mac app creates its settings file with mode `600` in a folder with mode `700`; neither the menu nor the log ever shows a token. The board's `api_token` is also its tunnel device token in this revision: local token holders are therefore trusted at the device-authentication boundary as well.
 
 ## Implemented controls
 
@@ -29,7 +29,9 @@ A stop command prevents new admissions, not an operation already running in nati
 
 File writes are bounded and checked, but not a crash-atomic filesystem transaction. Failure may leave a partial file. Binary transfers are unsupported; invalid UTF-8 device output fails. Hardware constraints, analog GPIO behavior, RF permission checks enforced by the Flipper SDK, and persistent BLE modes must be exercised on the exact device/SDK combination.
 
-The upstream ESP WebSocket client's destructor contains fallible shutdown calls that may panic; disconnect handling needs an actual embedded build and fault-injection test. The wrapper's fragmented-frame behavior also requires real-server interoperability testing. No release-readiness claim is made until those gates pass.
+The upstream ESP WebSocket client's destructor logs shutdown failures instead of panicking (`esp-idf-svc` 0.54.2), and `esp_websocket_client` 1.9.0 waits for its task before freeing the client; disconnect handling still needs an actual embedded build and fault-injection test.
+
+`esp_websocket_client` 1.9.0 follows HTTP redirects during the upgrade when built with ESP-IDF 5.5.1 or later, which could resend the bearer token to another host. The code path is not compiled on the pinned v5.2.5. Disable or guard it before moving to a newer ESP-IDF. The wrapper's fragmented-frame behavior also requires real-server interoperability testing. No release-readiness claim is made until those gates pass.
 
 ## Reporting
 

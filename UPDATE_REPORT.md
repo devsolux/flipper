@@ -18,7 +18,7 @@ The native ESP32-S2 Rust server, matching native Flipper FAP, and optional singl
 | Desktop tray | `relay/src/tray.rs`, `assets/flipper.png` | Optional `tray` feature: status line, Restart and Quit, project icon, identifier `com.devsolux.flipper`; headless server builds are unchanged |
 | Embedded networking | `firmware/src/tunnel/`, `firmware/src/wifi/`, SDK/Cargo configuration | Truthful identity, verified-WSS configuration, SDK-managed heartbeat, station-only WiFi, managed-component metadata |
 | Marauder | `firmware/src/marauder.rs`, `config/capabilities.json` | Optional second-MCU protocol probe with no raw-command fallback; full inventory and explicit gaps |
-| Tests and tooling | `tests/`, `firmware/tests/`, relay unit tests, `scripts/`, `Makefile` | Native codec sanitizer tests, 29 Rust regression tests (27 without the `tray` feature), 13 structural checks, local-first CI, `make clean`/`make clean-all` and explicit build/flash separation |
+| Tests and tooling | `tests/`, `firmware/tests/`, relay unit tests, `scripts/`, `Makefile` | Native codec sanitizer tests, 29 Rust regression tests (27 without the `tray` feature), 14 structural checks, local-first CI, `make clean`/`make clean-all` and explicit build/flash separation |
 | Documentation | `README.md`, `AGENTS.md`, `SECURITY.md`, `docs/` | Replaced stale architecture/setup claims with actual responsibility boundaries, contracts, constraints and release gates |
 
 ## Corrected findings from the earlier inventory
@@ -33,7 +33,7 @@ Marauder firmware cannot simply be installed alongside the server image on the s
 
 ## Removed legacy
 
-Removed C2 agent/client/shared workspaces, spoofed vendor/building identities, pseudo-C tool registration, generic remote command execution, dynamic SD-card app/config tool loading, legacy SSE, the redundant WiFi manager wrapper, unmaintained cloud/container/Kubernetes/bootstrap templates, automatic release/cloud publishing jobs, remote installer/release scripts and outdated documentation. The original MIT license and attribution remain unchanged.
+Removed C2 agent/client/shared workspaces, spoofed vendor/building identities, pseudo-C tool registration, generic remote command execution, dynamic SD-card app/config tool loading, legacy SSE, the redundant WiFi manager wrapper, unmaintained cloud/container/Kubernetes/bootstrap templates, automatic release/cloud publishing jobs, remote installer/release scripts and outdated documentation. The project remains under the MIT license; [LICENSE](LICENSE) carries the DevSolux notice and the upstream Rooster Coop LLC notice.
 
 See [the per-file change list](docs/CHANGED_FILES.md) for the archive comparison.
 
@@ -45,4 +45,4 @@ Important release blockers remain: generate/review dependency locks; compile aga
 
 The board HTTP endpoint is plaintext and requires an isolated trusted LAN. SD/NVS credentials are not encrypted by this application. Local allowlisting is not per-target authorization. An already admitted native action cannot be undone by a local stop, and timeout/disconnection can leave an uncertain outcome. There is no automatic retry of such actions.
 
-**Completion boundary:** this delivers the cleaned, hardened 1.0.0 source baseline and a complete inventory. It does **not** deliver complete Marauder execution support, a proven production-ready release, or compiled/flash-tested firmware.
+**Completion boundary:** this delivers the cleaned, hardened source baseline and a complete inventory. It does **not** deliver complete Marauder execution support, a proven production-ready release, or compiled/flash-tested firmware.

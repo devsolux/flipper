@@ -1,5 +1,6 @@
 //! Flipper MCP relay. Headless by default; builds with the `tray` feature add `--tray`, a desktop
-//! tray with Restart and Quit. Both modes share the same graceful stop and restart logic.
+//! tray with Restart and Quit. Both modes share the same graceful stop and restart logic. Opened as
+//! `Flipper MCP.app`, the program shows the tray without any argument.
 use anyhow::{Context, Result, bail};
 use flipper_mcp_relay::{
     APP_NAME,
@@ -7,6 +8,10 @@ use flipper_mcp_relay::{
 };
 use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 
+#[cfg(all(feature = "tray", target_os = "macos"))]
+mod app;
+#[cfg(feature = "tray")]
+mod desktop;
 #[cfg(feature = "tray")]
 mod tray;
 
@@ -82,6 +87,10 @@ fn run() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter("flipper_mcp_relay=info")
         .init();
+    #[cfg(all(feature = "tray", target_os = "macos"))]
+    if std::env::args_os().len() <= 1 && app::is_bundled() {
+        return app::run();
+    }
     if options.tray {
         return run_tray(options.source);
     }
@@ -116,7 +125,7 @@ async fn run_headless(source: Source) -> Result<()> {
 
 #[cfg(feature = "tray")]
 fn run_tray(source: Source) -> Result<()> {
-    tray::run(source)
+    tray::run(source, None)
 }
 
 #[cfg(not(feature = "tray"))]

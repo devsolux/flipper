@@ -24,6 +24,7 @@
 #include <furi_hal_random.h>
 #include <bt/bt_service/bt.h>
 #include <furi_hal_bt.h>
+#include <furi_hal_usb_hid.h>
 #include <extra_profiles/hid_profile.h>
 #include "hid_usage_keyboard.h"
 #include <toolbox/version.h>
@@ -88,6 +89,7 @@ typedef struct {
     char tools[TEXT_BUF_LEN];
     char ack[128];
     bool ack_received;
+    bool log_snapshot_starts;
     FuriHalBleProfileBase* ble_hid_profile;
     Bt* bt_held;
 } FlipperMcpApp;
@@ -174,7 +176,8 @@ static bool cmd_power_info(char* result, size_t result_size) {
         (double)furi_hal_power_get_battery_temperature(FuriHalPowerICFuelGauge),
         furi_hal_power_is_charging() ? "yes" : "no",
         furi_hal_power_get_pct(),
-        furi_hal_power_is_otg_enabled() ? "yes" : "no");
+        /* Same threshold as the firmware power service. OTG is the 5 V output, not USB input. */
+        furi_hal_power_get_usb_voltage() >= 4.5f ? "yes" : "no");
     return true;
 }
 
@@ -435,15 +438,24 @@ static const KeyEntry special_keys[] = {
 };
 #define SPECIAL_KEY_COUNT (sizeof(special_keys) / sizeof(special_keys[0]))
 
+/* Modifiers travel in the report's modifier byte (KEY_MOD_*), not as ordinary key codes. */
 static const KeyEntry modifier_keys[] = {
-    {"CTRL", HID_KEYBOARD_L_CTRL},
-    {"CONTROL", HID_KEYBOARD_L_CTRL},
-    {"SHIFT", HID_KEYBOARD_L_SHIFT},
-    {"ALT", HID_KEYBOARD_L_ALT},
-    {"GUI", HID_KEYBOARD_L_GUI},
-    {"WIN", HID_KEYBOARD_L_GUI},
-    {"WINDOWS", HID_KEYBOARD_L_GUI},
-    {"META", HID_KEYBOARD_L_GUI},
+    {"CTRL", KEY_MOD_LEFT_CTRL},
+    {"CONTROL", KEY_MOD_LEFT_CTRL},
+    {"SHIFT", KEY_MOD_LEFT_SHIFT},
+    {"ALT", KEY_MOD_LEFT_ALT},
+    {"GUI", KEY_MOD_LEFT_GUI},
+    {"WIN", KEY_MOD_LEFT_GUI},
+    {"WINDOWS", KEY_MOD_LEFT_GUI},
+    {"META", KEY_MOD_LEFT_GUI},
+    {"LCTRL", KEY_MOD_LEFT_CTRL},
+    {"LSHIFT", KEY_MOD_LEFT_SHIFT},
+    {"LALT", KEY_MOD_LEFT_ALT},
+    {"LGUI", KEY_MOD_LEFT_GUI},
+    {"RCTRL", KEY_MOD_RIGHT_CTRL},
+    {"RSHIFT", KEY_MOD_RIGHT_SHIFT},
+    {"RALT", KEY_MOD_RIGHT_ALT},
+    {"RGUI", KEY_MOD_RIGHT_GUI},
 };
 #define MODIFIER_KEY_COUNT (sizeof(modifier_keys) / sizeof(modifier_keys[0]))
 
@@ -641,16 +653,10 @@ static bool cmd_ble(FlipperMcpApp* app, const char* subcmd, char* result, size_t
             if(c < 0x20 || c > 0x7E) continue; /* skip non-printable */
 
             const AsciiToHid* entry = &ascii_hid_map[c - 0x20];
-            if(entry->shift) {
-                ble_profile_hid_kb_press(app->ble_hid_profile, HID_KEYBOARD_L_SHIFT);
-                furi_delay_ms(5);
-            }
-            ble_profile_hid_kb_press(app->ble_hid_profile, entry->keycode);
+            uint16_t key = entry->keycode | (entry->shift ? KEY_MOD_LEFT_SHIFT : 0);
+            ble_profile_hid_kb_press(app->ble_hid_profile, key);
             furi_delay_ms(delay_ms);
-            ble_profile_hid_kb_release(app->ble_hid_profile, entry->keycode);
-            if(entry->shift) {
-                ble_profile_hid_kb_release(app->ble_hid_profile, HID_KEYBOARD_L_SHIFT);
-            }
+            ble_profile_hid_kb_release(app->ble_hid_profile, key);
             furi_delay_ms(delay_ms);
             typed++;
         }
@@ -667,8 +673,7 @@ static bool cmd_ble(FlipperMcpApp* app, const char* subcmd, char* result, size_t
         }
 
         const char* combo = subcmd + 10;
-        uint16_t modifiers[4] = {0};
-        int mod_count = 0;
+        uint16_t modifiers = 0;
         uint16_t main_key = 0;
 
         /* Split on '+' manually (strtok_r not in Flipper SDK) */
@@ -691,17 +696,19 @@ static bool cmd_ble(FlipperMcpApp* app, const char* subcmd, char* result, size_t
 
             uint16_t mod = lookup_modifier(token);
             if(mod) {
-                if(mod_count < 4) modifiers[mod_count++] = mod;
+                modifiers |= mod;
             } else {
+                if(main_key) {
+                    snprintf(result, result_size, "Only one non-modifier key is supported");
+                    return false;
+                }
                 uint16_t special = lookup_special_key(token);
                 if(special) {
                     main_key = special;
                 } else if(tok_len == 1 && token[0] >= 0x20 && token[0] <= 0x7E) {
                     const AsciiToHid* entry = &ascii_hid_map[(uint8_t)token[0] - 0x20];
                     main_key = entry->keycode;
-                    if(entry->shift && mod_count < 4) {
-                        modifiers[mod_count++] = HID_KEYBOARD_L_SHIFT;
-                    }
+                    if(entry->shift) modifiers |= KEY_MOD_LEFT_SHIFT;
                 } else {
                     snprintf(result, result_size, "Unknown key: %s", token);
                     return false;
@@ -709,18 +716,14 @@ static bool cmd_ble(FlipperMcpApp* app, const char* subcmd, char* result, size_t
             }
         }
 
-        for(int i = 0; i < mod_count; i++) {
-            ble_profile_hid_kb_press(app->ble_hid_profile, modifiers[i]);
-            furi_delay_ms(5);
+        uint16_t key = main_key | modifiers;
+        if(!key) {
+            snprintf(result, result_size, "No key given");
+            return false;
         }
-        if(main_key) {
-            ble_profile_hid_kb_press(app->ble_hid_profile, main_key);
-            furi_delay_ms(50);
-            ble_profile_hid_kb_release(app->ble_hid_profile, main_key);
-        }
-        for(int i = mod_count - 1; i >= 0; i--) {
-            ble_profile_hid_kb_release(app->ble_hid_profile, modifiers[i]);
-        }
+        ble_profile_hid_kb_press(app->ble_hid_profile, key);
+        furi_delay_ms(50);
+        ble_profile_hid_kb_release(app->ble_hid_profile, key);
 
         snprintf(result, result_size, "Key pressed: %s", combo);
         return true;
@@ -858,29 +861,13 @@ static bool cmd_ir(const char* subcmd, char* result, size_t result_size) {
 
     } else if(strncmp(subcmd, "tx_raw ", 7) == 0) {
         /* ir tx_raw <frequency> <duty_cycle> <mark> <space> <mark> ... */
-        const char* p = subcmd + 7;
         uint32_t frequency = 0;
         float duty_cycle = 0.0f;
-        int offset = 0;
-
-        if(sscanf(p, "%lu %f%n", &frequency, &duty_cycle, &offset) < 2) {
-            snprintf(result, result_size, "Usage: ir tx_raw <freq_hz> <duty_cycle> <timing1> <timing2> ...");
-            return false;
-        }
-        p += offset;
-
-        /* Parse timing values (max 512 entries) */
-        uint32_t timings[512];
+        uint32_t timings[WIRE_MAX_IR_TIMINGS];
         size_t count = 0;
-        while(count < 512) {
-            uint32_t val = 0;
-            int n = 0;
-            if(sscanf(p, " %lu%n", &val, &n) < 1) break;
-            timings[count++] = val;
-            p += n;
-        }
-        if(count < 2) {
-            snprintf(result, result_size, "Need at least 2 timing values");
+        if(!wire_parse_ir_raw(
+               subcmd + 7, &frequency, &duty_cycle, timings, WIRE_MAX_IR_TIMINGS, &count)) {
+            snprintf(result, result_size, "Usage: ir tx_raw <freq_hz> <duty_cycle> <timing1> <timing2> ...");
             return false;
         }
 
@@ -913,6 +900,7 @@ static bool cmd_ibutton(FlipperMcpApp* app, const char* subcmd, char* result, si
         size_t max_size = ibutton_protocols_get_max_data_size(protocols);
         iButtonKey* key = ibutton_key_alloc(max_size);
         iButtonWorker* worker = ibutton_worker_alloc(protocols);
+        bool saved = true; /* A failed save must not be reported as success. */
 
         IButtonReadCtx ctx = {
             .sem = furi_semaphore_alloc(1, 0),
@@ -943,13 +931,14 @@ static bool cmd_ibutton(FlipperMcpApp* app, const char* subcmd, char* result, si
             /* If subcmd is "read_and_save <path>", also save the key */
             if(strncmp(subcmd, "read_and_save ", 14) == 0) {
                 const char* path = subcmd + 14;
-                if(ibutton_protocols_save(protocols, key, path)) {
-                    size_t len = strlen(result);
-                    snprintf(result + len, result_size - len, "\nsaved: %s", path);
-                } else {
-                    size_t len = strlen(result);
-                    snprintf(result + len, result_size - len, "\nsave FAILED: %s", path);
-                }
+                saved = ibutton_protocols_save(protocols, key, path);
+                size_t len = strlen(result);
+                snprintf(
+                    result + len,
+                    result_size - len,
+                    "\n%s: %s",
+                    saved ? "saved" : "save FAILED",
+                    path);
             }
         } else {
             snprintf(result, result_size, "iButton read timeout — no key detected within 10s");
@@ -959,7 +948,7 @@ static bool cmd_ibutton(FlipperMcpApp* app, const char* subcmd, char* result, si
         ibutton_worker_free(worker);
         ibutton_key_free(key);
         ibutton_protocols_free(protocols);
-        return (status == FuriStatusOk && ctx.success);
+        return status == FuriStatusOk && ctx.success && saved;
 
     } else if(strncmp(subcmd, "emulate ", 8) == 0) {
         const char* path = subcmd + 8;
@@ -1024,6 +1013,7 @@ static bool cmd_rfid(FlipperMcpApp* app, const char* subcmd, char* result, size_
     if(strncmp(subcmd, "read", 4) == 0) {
         ProtocolDict* dict = protocol_dict_alloc(lfrfid_protocols, LFRFIDProtocolMax);
         LFRFIDWorker* worker = lfrfid_worker_alloc(dict);
+        bool saved = true; /* A failed save must not be reported as success. */
 
         RfidReadCtx ctx = {
             .sem = furi_semaphore_alloc(1, 0),
@@ -1057,13 +1047,14 @@ static bool cmd_rfid(FlipperMcpApp* app, const char* subcmd, char* result, size_
             /* If subcmd is "read_and_save <path>", also save */
             if(strncmp(subcmd, "read_and_save ", 14) == 0) {
                 const char* path = subcmd + 14;
-                if(lfrfid_dict_file_save(dict, ctx.protocol, path)) {
-                    size_t len = strlen(result);
-                    snprintf(result + len, result_size - len, "\nsaved: %s", path);
-                } else {
-                    size_t len = strlen(result);
-                    snprintf(result + len, result_size - len, "\nsave FAILED: %s", path);
-                }
+                saved = lfrfid_dict_file_save(dict, ctx.protocol, path);
+                size_t len = strlen(result);
+                snprintf(
+                    result + len,
+                    result_size - len,
+                    "\n%s: %s",
+                    saved ? "saved" : "save FAILED",
+                    path);
             }
         } else {
             snprintf(result, result_size, "RFID read timeout — no tag detected within 10s");
@@ -1072,7 +1063,7 @@ static bool cmd_rfid(FlipperMcpApp* app, const char* subcmd, char* result, size_
         furi_semaphore_free(ctx.sem);
         lfrfid_worker_free(worker);
         protocol_dict_free(dict);
-        return (status == FuriStatusOk && ctx.protocol != PROTOCOL_NO);
+        return status == FuriStatusOk && ctx.protocol != PROTOCOL_NO && saved;
 
     } else if(strncmp(subcmd, "emulate ", 8) == 0) {
         const char* path = subcmd + 8;
@@ -1217,11 +1208,11 @@ static bool cmd_nfc(FlipperMcpApp* app, const char* subcmd, char* result, size_t
 // -- SubGHz handler -----------------------------------------------------------
 
 typedef struct {
-    FuriSemaphore* sem;
     FuriString* decoded_text;
     bool got_signal;
 } SubGhzRxCtx;
 
+/* Called by the decoder in the worker thread, never from the capture interrupt. */
 static void subghz_rx_callback(
     SubGhzReceiver* recv,
     SubGhzProtocolDecoderBase* decoder,
@@ -1230,12 +1221,37 @@ static void subghz_rx_callback(
     SubGhzRxCtx* rctx = ctx_ptr;
     if(!rctx->got_signal) {
         rctx->got_signal = true;
-        FuriString* text = furi_string_alloc();
-        subghz_protocol_decoder_base_get_string(decoder, text);
-        furi_string_set(rctx->decoded_text, text);
-        furi_string_free(text);
-        furi_semaphore_release(rctx->sem);
+        subghz_protocol_decoder_base_get_string(decoder, rctx->decoded_text);
     }
+}
+
+typedef struct {
+    FuriStreamBuffer* stream;
+    volatile bool overrun;
+} SubGhzCapture;
+
+/* Timer interrupt: only queue the pulse. Decoding allocates, which crashes in an interrupt. */
+static void subghz_capture_cb(bool level, uint32_t duration, void* context) {
+    SubGhzCapture* capture = context;
+    LevelDuration pulse =
+        capture->overrun ? level_duration_reset() : level_duration_make(level, duration);
+    capture->overrun =
+        furi_stream_buffer_send(capture->stream, &pulse, sizeof(pulse), 0) != sizeof(pulse);
+}
+
+/* Loading a preset resets the radio, so the frequency must be set after it. */
+static void subghz_radio_start(const SubGhzDevice* device, uint32_t frequency) {
+    subghz_devices_begin(device);
+    subghz_devices_reset(device);
+    subghz_devices_load_preset(device, FuriHalSubGhzPresetOok650Async, NULL);
+    subghz_devices_set_frequency(device, frequency);
+    furi_hal_power_suppress_charge_enter();
+}
+
+static void subghz_radio_stop(const SubGhzDevice* device) {
+    subghz_devices_sleep(device);
+    subghz_devices_end(device);
+    furi_hal_power_suppress_charge_exit();
 }
 
 static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, size_t result_size) {
@@ -1249,6 +1265,12 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
         int parsed = sscanf(subcmd + 3, "%31s %31s %lu", protocol_name, key_hex, &frequency);
         if(parsed < 3) {
             snprintf(result, result_size, "Usage: subghz tx <protocol> <key_hex> <frequency>");
+            return false;
+        }
+        uint8_t key[8];
+        uint32_t bit_count = 0;
+        if(!wire_parse_key(key_hex, key, &bit_count)) {
+            snprintf(result, result_size, "Key must be 1-16 hex digits");
             return false;
         }
 
@@ -1274,7 +1296,6 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
         if(!transmitter) {
             snprintf(result, result_size, "Unknown SubGHz protocol: %s", protocol_name);
             subghz_environment_free(env);
-            subghz_devices_end(device);
             subghz_devices_deinit();
             return false;
         }
@@ -1287,29 +1308,12 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
         flipper_format_write_string_cstr(ff, "Preset", preset_name);
         flipper_format_write_string_cstr(ff, "Protocol", protocol_name);
 
-        /* Parse key hex string to uint64_t */
-        uint64_t key_val = 0;
-        for(const char* kp = key_hex; *kp; kp++) {
-            char c = *kp;
-            uint8_t nib = 0;
-            if(c >= '0' && c <= '9') nib = c - '0';
-            else if(c >= 'A' && c <= 'F') nib = 10 + c - 'A';
-            else if(c >= 'a' && c <= 'f') nib = 10 + c - 'a';
-            else continue;
-            key_val = (key_val << 4) | nib;
-        }
-
-        /* Count bits from hex length (each hex char = 4 bits) */
-        uint32_t bit_count = 0;
-        for(const char* kp = key_hex; *kp; kp++) {
-            char c = *kp;
-            if((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'))
-                bit_count += 4;
-        }
-        if(bit_count == 0) bit_count = 32;
-
         flipper_format_write_uint32(ff, "Bit", &bit_count, 1);
-        flipper_format_write_hex_uint64(ff, "Key", &key_val, 1);
+        flipper_format_write_hex(ff, "Key", key, sizeof(key));
+        if(strcmp(protocol_name, "Princeton") == 0) {
+            uint32_t te = 403; /* Pulse length in us, required; the firmware CLI's default. */
+            flipper_format_write_uint32(ff, "TE", &te, 1);
+        }
         flipper_format_rewind(ff);
 
         SubGhzProtocolStatus status = subghz_transmitter_deserialize(transmitter, ff);
@@ -1319,40 +1323,34 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
             snprintf(result, result_size, "Failed to build TX signal (status=%d)", (int)status);
             subghz_transmitter_free(transmitter);
             subghz_environment_free(env);
-            subghz_devices_end(device);
             subghz_devices_deinit();
             return false;
         }
 
-        subghz_devices_set_frequency(device, frequency);
-        subghz_devices_load_preset(device, FuriHalSubGhzPresetOok650Async, NULL);
-
-        if(!subghz_devices_set_tx(device)) {
-            snprintf(result, result_size, "CC1101 TX failed (frequency blocked or busy)");
-            subghz_transmitter_free(transmitter);
-            subghz_environment_free(env);
-            subghz_devices_end(device);
-            subghz_devices_deinit();
-            return false;
-        }
-
-        subghz_devices_start_async_tx(device, subghz_transmitter_yield, transmitter);
+        subghz_radio_start(device, frequency);
+        /* False when the region settings do not allow transmitting on this frequency. */
+        bool started = subghz_devices_start_async_tx(device, subghz_transmitter_yield, transmitter);
 
         /* Wait for TX completion or timeout */
         bool timed_out = false;
-        uint32_t start = furi_get_tick();
-        while(!subghz_devices_is_async_complete_tx(device)) {
-            furi_delay_ms(10);
-            if(furi_get_tick() - start > furi_ms_to_ticks(5000)) { timed_out = true; break; }
+        if(started) {
+            uint32_t start = furi_get_tick();
+            while(!subghz_devices_is_async_complete_tx(device)) {
+                furi_delay_ms(10);
+                if(furi_get_tick() - start > furi_ms_to_ticks(5000)) { timed_out = true; break; }
+            }
+            subghz_devices_stop_async_tx(device);
         }
 
-        subghz_devices_stop_async_tx(device);
-        subghz_transmitter_free(transmitter);
-        subghz_devices_idle(device);
-        subghz_devices_end(device);
+        subghz_radio_stop(device);
         subghz_devices_deinit();
+        subghz_transmitter_free(transmitter);
         subghz_environment_free(env);
 
+        if(!started) {
+            snprintf(result, result_size, "TX at %lu Hz is not allowed by the region settings", frequency);
+            return false;
+        }
         if(timed_out) { snprintf(result, result_size, "SubGHz TX timed out; outcome incomplete"); return false; }
         snprintf(
             result,
@@ -1374,8 +1372,8 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
             snprintf(result, result_size, "Usage: subghz rx <frequency> [duration_ms]");
             return false;
         }
-        if(duration_ms < 1000) duration_ms = 1000;
-        if(duration_ms > 30000) duration_ms = 30000;
+        if(duration_ms < 100) duration_ms = 100;
+        if(duration_ms > 10000) duration_ms = 10000;
 
         subghz_devices_init();
         const SubGhzDevice* device = subghz_devices_get_by_name(SUBGHZ_DEVICE_CC1101_INT_NAME);
@@ -1398,22 +1396,36 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
         subghz_receiver_set_filter(receiver, SubGhzProtocolFlag_Decodable);
 
         SubGhzRxCtx rx_ctx = {
-            .sem = furi_semaphore_alloc(1, 0),
             .decoded_text = furi_string_alloc(),
             .got_signal = false,
         };
 
         subghz_receiver_set_rx_callback(receiver, subghz_rx_callback, &rx_ctx);
 
-        subghz_devices_set_frequency(device, frequency);
-        subghz_devices_load_preset(device, FuriHalSubGhzPresetOok650Async, NULL);
-        subghz_devices_set_rx(device);
-        subghz_devices_start_async_rx(device, subghz_receiver_decode, receiver);
+        SubGhzCapture capture = {
+            .stream = furi_stream_buffer_alloc(sizeof(LevelDuration) * 1024, sizeof(LevelDuration)),
+            .overrun = false,
+        };
 
-        furi_semaphore_acquire(rx_ctx.sem, duration_ms);
+        subghz_radio_start(device, frequency);
+        subghz_devices_start_async_rx(device, subghz_capture_cb, &capture);
+
+        uint32_t start = furi_get_tick();
+        while(!rx_ctx.got_signal && furi_get_tick() - start < furi_ms_to_ticks(duration_ms)) {
+            LevelDuration pulse;
+            if(furi_stream_buffer_receive(capture.stream, &pulse, sizeof(pulse), 10) != sizeof(pulse))
+                continue;
+            if(level_duration_is_reset(pulse)) {
+                subghz_receiver_reset(receiver);
+            } else {
+                subghz_receiver_decode(
+                    receiver, level_duration_get_level(pulse), level_duration_get_duration(pulse));
+            }
+        }
 
         subghz_devices_stop_async_rx(device);
-        subghz_devices_idle(device);
+        subghz_radio_stop(device);
+        furi_stream_buffer_free(capture.stream);
 
         if(rx_ctx.got_signal) {
             snprintf(
@@ -1432,9 +1444,7 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
         }
 
         furi_string_free(rx_ctx.decoded_text);
-        furi_semaphore_free(rx_ctx.sem);
         subghz_receiver_free(receiver);
-        subghz_devices_end(device);
         subghz_devices_deinit();
         subghz_environment_free(env);
         return rx_ctx.got_signal;
@@ -1513,10 +1523,12 @@ static void uart_parse_line(FlipperMcpApp* app, char* line) {
     if(strncmp(line, "STATUS|", 7) == 0) {
         snprintf(app->status, sizeof(app->status), "%s", line + 7);
         for(char* c = app->status; *c; c++) if(*c == '|') *c = '\n';
+        app->log_snapshot_starts = true; // The board resends its whole log after each status.
     } else if(strncmp(line, "TOOLS|", 6) == 0) {
         snprintf(app->tools, sizeof(app->tools), "%s", line + 6);
         for(char* c = app->tools; *c; c++) if(*c == ',') *c = '\n';
     } else if(strncmp(line, "LOG|", 4) == 0 && wire_decode(line + 4)) {
+        if(app->log_snapshot_starts) { app->logs[0] = '\0'; app->log_snapshot_starts = false; }
         size_t used = strlen(app->logs), length = strlen(line + 4);
         if(length + 2 < sizeof(app->logs)) {
             if(used + length + 2 >= sizeof(app->logs)) { app->logs[0] = '\0'; used = 0; }

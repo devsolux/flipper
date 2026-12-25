@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Stand-in for cosign. $COSIGN_FAULT: "down" never signs, "flaky" fails twice for every file,
+# "format" writes a bundle that SoluxHub does not accept.
+set -euo pipefail
+echo "$*" >> "$STATE/cosign.log"
+file="${!#}" bundle="" key="" command="$1"
+while (( $# > 0 )); do
+  case "$1" in
+    --bundle) bundle="$2"; shift ;;
+    --key) key="$2"; shift ;;
+  esac
+  shift
+done
+[[ "$command" == sign-blob ]] || { [[ -s "$bundle" ]]; exit; }
+if [[ -n "$key" ]]; then
+  [[ "$key" == env://COSIGN_PRIVATE_KEY && -n "$COSIGN_PRIVATE_KEY" ]]
+  echo '{"publicKey":{}}' > "$bundle"
+  exit
+fi
+version=0.3
+case "${COSIGN_FAULT:-}" in
+  down) echo "Rekor: HTTP 500" >&2; exit 1 ;;
+  flaky)
+    tried="$(grep -c "^sign-blob .* $file\$" "$STATE/cosign.log")"
+    (( tried > 2 )) || { echo "Rekor: HTTP 500" >&2; exit 1; }
+    ;;
+  format) version=0.2 ;;
+esac
+printf '{"mediaType":"application/vnd.dev.sigstore.bundle.v%s+json","verificationMaterial":{"certificate":{"rawBytes":"AA=="},"tlogEntries":[{}]}}\n' "$version" > "$bundle"

@@ -37,7 +37,8 @@ impl ModuleRegistry {
             .cloned()
             .collect()
     }
-    pub fn validate_call(&self, name: &str, args: &Value) -> Result<()> {
+    /// The definition of a known tool that the local operator allows.
+    pub fn permitted(&self, name: &str) -> Result<&ToolDefinition> {
         let tool = self
             .definitions
             .iter()
@@ -47,10 +48,13 @@ impl ModuleRegistry {
             self.policy.permits(name),
             "tool disabled by local operator policy"
         );
-        validate_arguments(tool, args)
+        Ok(tool)
     }
     pub fn call_tool(&self, name: &str, args: &Value) -> ToolResult {
-        if let Err(error) = self.validate_call(name, args) {
+        if let Err(error) = self
+            .permitted(name)
+            .and_then(|tool| validate_arguments(tool, args))
+        {
             return ToolResult::error(error.to_string());
         }
         // Never queue a second operation behind a long-running device action.
