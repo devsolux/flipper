@@ -16,12 +16,17 @@ Read this file, `README.md`, `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md`, `docs/T
 - All radio, emulation, HID, configuration and storage-mutation tools are disabled by default. Nine read-only tools are allowed by default. Per-device/target authorization is still an operator responsibility; the allowlist is not a spectrum or target-permission database.
 - Marauder is a separate MCU/firmware. `protocolinfo` only reports its maintenance-protocol features, not its complete WiFi/BLE/GPS feature matrix. No generic command fallback.
 
+## Branch and commits
+
+- `main` is the only branch. Work and commit directly on it. Never create another branch, locally or on GitHub, and no pull request. If a tool made a branch anyway, for example for a worktree, bring its commits to `main` and delete it.
+- Commit and push only when the owner asks for it. Then make logical commits: each one holds one complete change with its tests and docs, and its message says what changed and why. Unrelated changes get separate commits.
+
 ## Checks and releases
 
 - Do not run `make ci`, `make security`, `make audit` or `make release-check` for a commit, a push or at the end of a task. Run them only when the owner asks for a release or asks for one of them by name. The only exception: after you changed one of these commands, run it once.
 - While working, run only the formatter, linter and tests of the part you changed. Report exactly which ones ran.
 - The pre-commit hook checks format and secrets in seconds. Never skip it with `--no-verify`. There is no pre-push hook.
-- Release, only when the owner asks for it: set version and changelog, commit, `make release-check`, `make release-tag`, push the branch, push only this tag. Stop if a check fails.
+- Release, only when the owner asks for it: set version and changelog, commit, `make release-check`, `make release-tag`, push `main`, push only this tag. Stop if a check fails.
 - GitHub Actions is only for releases and deployments. Never add a trigger for branches, pull requests or a schedule.
 
 ### Commands for the part you changed
