@@ -274,3 +274,17 @@ The tray menu got six languages. Everything ran on macOS 27.3 (Apple silicon). T
 | Three switches with an open connection to the relay | **PASS**: the relay did not restart and answered on that connection |
 
 **Not run:** the Linux tray, also not compiled; real key presses and VoiceOver in the menu, which are AppKit's own; a review of the translations by native speakers.
+
+## Dependency update — 2026-12-25
+
+`cargo update` moved 11 crates: thiserror 2.0.21 → 2.0.24, uuid 1.29.3 → 1.30.0, the wasm-bindgen family by one patch, and tray-icon 0.28.0 → 0.29.0, whose only API change is a new field of a click event that the tray does not use. The release builds with Rust 1.101.0 instead of 1.100.1; the checksum of its manifest matches the published one. The Python tools, every GitHub Action, cosign and both ESP managed components were already on their latest release.
+
+| Check (macOS 27.3, Apple silicon) | Outcome |
+|---|---|
+| `./scripts/test.sh` with Rust 1.101.0 | **PASS**: 17/17 structural checks; Rust tests by default and with `tray`; Clippy clean |
+| `cargo check` of the workspace with `tray` and Rust 1.100.0, the version of the `esp` toolchain | **PASS** |
+| `./scripts/build-relay.sh`; `make app` for both architectures; start and `SIGTERM` of the arm64 app with a temporary `HOME` | **PASS**. The Intel programs were not started: this Mac has no Rosetta |
+| `make fmt-check`, `make py-lint`, `make workflow-lint`, `make test-release` | **PASS** |
+| `cargo audit` | **PASS**: no known vulnerability. Four "unmaintained" notes as before (`chrono`, `zbus_names`, `zvariant`, `zvariant_derive`) |
+
+**Held back:** matchit 0.8.4 and generic-array 0.14.7, which axum and crypto-common require in exactly these versions, and ESP-IDF v5.2.5 for the reason given in `docs/BUILD.md`. **Not run:** the ESP Xtensa build and the Linux builds.

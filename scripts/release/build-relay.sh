@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 (( $# == 1 )) || { echo "Usage: [FEATURES=tray] $0 TARGET_TRIPLE" >&2; exit 2; }
-: "${RUST_TOOLCHAIN:?Set RUST_TOOLCHAIN (for example 1.100.1)}"
+: "${RUST_TOOLCHAIN:?Set RUST_TOOLCHAIN (for example 1.101.0)}"
 # macOS bash 3.2 treats an empty array as unset under `set -u`, hence the ${features[@]+...} below.
 features=()
 if [[ -n "${FEATURES:-}" ]]; then
