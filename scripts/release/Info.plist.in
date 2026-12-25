@@ -3,6 +3,17 @@
 <!-- Template for bundle.sh, which fills in the placeholders. LSUIElement: menu bar only, no Dock icon. -->
 <plist version="1.0">
 <dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>de</string>
+    <string>tr</string>
+    <string>es</string>
+    <string>fr</string>
+    <string>ar</string>
+  </array>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>

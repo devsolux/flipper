@@ -131,6 +131,8 @@ The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE`
 2. Choose **Open settings file** in the menu, replace the placeholder tokens and save. Until then, the first menu line names what is missing.
 3. Choose **Restart**. The menu now shows the address of the running relay.
 
+The menu speaks English, German, Turkish, Spanish, French and Arabic. It follows your system until you choose a language in the **Language** menu; **Automatic** follows the system again.
+
 SoluxHub installs the app and its updates. Or download the disk image from the [release page](https://github.com/devsolux/flipper/releases), also for an update. Choose **Quit** before an update. The settings file stays. An update replaces the relay, never the firmware on the board. The command line program for macOS and Linux is on the same page.
 
 ## Make targets

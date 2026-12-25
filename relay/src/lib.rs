@@ -29,6 +29,7 @@ use std::{
 use tokio::sync::{mpsc, oneshot, watch};
 use uuid::Uuid;
 
+pub mod i18n;
 pub mod service;
 
 /// Product name shown to people (tray, logs, release titles).
@@ -52,7 +53,7 @@ impl Config {
         validate_token(&self.device_token)?;
         anyhow::ensure!(
             self.client_token != self.device_token,
-            "Client and device tokens must differ"
+            i18n::Message::TokensEqual
         );
         anyhow::ensure!(
             !self.device_id.is_empty()
@@ -63,7 +64,7 @@ impl Config {
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
                 && !self.device_id.starts_with('-')
                 && !self.device_id.ends_with('-'),
-            "Invalid device ID"
+            i18n::Message::DeviceIdInvalid
         );
         Ok(())
     }

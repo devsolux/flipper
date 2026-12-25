@@ -11,6 +11,8 @@ use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 #[cfg(all(feature = "tray", target_os = "macos"))]
 mod app;
 #[cfg(feature = "tray")]
+mod desktop;
+#[cfg(feature = "tray")]
 mod tray;
 
 const USAGE: &str = "\

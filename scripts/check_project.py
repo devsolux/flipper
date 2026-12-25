@@ -380,6 +380,10 @@ class ProjectChecks(unittest.TestCase):
         self.assertEqual(info["CFBundleExecutable"], "flipper-mcp-relay")
         self.assertEqual(info["CFBundleShortVersionString"], "@VERSION@")
         self.assertIs(info["LSUIElement"], True)
+        # macOS lets the user choose another language for this app only among these.
+        self.assertEqual(info["CFBundleDevelopmentRegion"], "en")
+        catalogs = {path.stem for path in (ROOT / "relay/locales").glob("*.json")}
+        self.assertEqual(set(info["CFBundleLocalizations"]), catalogs)
         self.assertIn(f'/{APP_NAME}.app"', read("scripts/release/bundle.sh"))
         # SoluxHub finds the package by this name.
         package = read("scripts/release/package.sh")

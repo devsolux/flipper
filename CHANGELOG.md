@@ -15,6 +15,7 @@ Bug-fix, dependency and licensing release that also moves to MCP 2026-07-28 and 
 
 - `Flipper MCP.app`, the relay as an app for the menu bar, for Macs with Apple silicon or Intel and macOS 11 or later. It creates its settings file `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by its owner. The menu names missing settings and has a new item, **Open settings file**. SoluxHub installs and updates the app from `Flipper-MCP-X.Y.Z-macos-{aarch64,x86_64}.app.tar.gz`; the `.dmg` files are for a download by hand. `make app` builds it locally.
 - The command line program for Macs with Intel.
+- The tray menu and the app speak English, German, Turkish, Spanish, French and Arabic, the last one from right to left. They follow the system's preferred languages. The new **Language** menu keeps another choice as `FLIPPER_MCP_LANGUAGE` in the settings file. Logs and the command line stay English.
 
 ### Changed
 

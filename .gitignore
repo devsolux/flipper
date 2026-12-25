@@ -21,6 +21,7 @@ __MACOSX/
 !.env.example
 /config/config.txt
 /config/relay.env
+/config/relay.env.*.tmp
 /firmware/sdkconfig
 /firmware/sdkconfig.old
 # Personal Claude Code files; shared ones are CLAUDE.md and .claude/skills/.

@@ -13,7 +13,15 @@ workspace = true
 default = []
 # Desktop tray (menu bar on macOS, StatusNotifierItem on Linux) with Restart and Quit.
 # Headless server builds, including the static musl release binaries, leave it off.
-tray = ["dep:tray-icon", "dep:winit", "dep:png"]
+tray = [
+    "dep:tray-icon",
+    "dep:winit",
+    "dep:png",
+    "dep:sys-locale",
+    "dep:block2",
+    "dep:objc2-app-kit",
+    "dep:objc2-foundation",
+]
 
 [dependencies]
 flipper-mcp = { path = "../firmware" }
@@ -28,6 +36,13 @@ uuid = { version = "1", features = ["v4"] }
 tray-icon = { version = "0.28", default-features = false, features = ["ksni"], optional = true }
 winit = { version = "0.30", default-features = false, features = ["x11", "wayland", "wayland-dlopen"], optional = true }
 png = { version = "0.18", optional = true }
+sys-locale = { version = "0.3", optional = true }
+
+# The same versions as tray-icon's: menu direction and language changes on macOS.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSMenu", "NSMenuItem", "NSUserInterfaceLayout"], optional = true }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSLocale", "NSNotification", "NSOperation", "NSString"], optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

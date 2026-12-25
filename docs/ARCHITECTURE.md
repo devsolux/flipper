@@ -38,6 +38,8 @@ Stopping the relay (tray Quit, a quit request from macOS, `SIGINT`/`SIGTERM`) fi
 
 `Flipper MCP.app` contains only the relay. Started without arguments from inside its bundle, the program shows the tray and uses one fixed settings file, which it creates from `config/relay.env.example` when it is missing. The relay runs inside that one process, so quitting the app leaves nothing running.
 
+The tray menu speaks English, German, Turkish, Spanish, French or Arabic. One function, `resolve` in `relay/src/i18n.rs`, decides: the choice saved as `FLIPPER_MCP_LANGUAGE` in the settings file, else the first supported entry in the system's list of preferred languages, else English. The relay itself accepts the key and ignores it, so an unusable value never stops it.
+
 The stop gate prevents newly admitted requests. It cannot undo already admitted physical actions or immediately interrupt a native handler occupying the companion worker. A FAP exit or cable loss is not an authenticated success response; the next physical transaction can fail and quarantine the adapter.
 
 ## Capability truth

@@ -258,3 +258,19 @@ The release workflow was rebuilt to publish a complete release in one step, with
 | Static Linux aarch64 program, packed and started in an `ubuntu:24.04` container without network | **PASS**: reports 1.0.1 |
 
 **Not run:** the workflow on GitHub; Developer ID signature, notarization and ticket with real credentials; Sigstore's keyless signature and GitHub's attestation; the Intel programs; the Linux x86_64 program; SoluxHub's own check of the packages.
+
+## Languages of the menu — 2026-12-25
+
+The tray menu got six languages. Everything ran on macOS 27.3 (Apple silicon). The real app was a copy with its own bundle ID, a temporary `HOME` and dummy tokens; the preferred languages were set for that ID only, never for the user. A test library loaded into the app (not in the repository) read the menu, triggered its items through AppKit and took pictures.
+
+| Check | Outcome |
+|---|---|
+| `./scripts/test.sh` | **PASS**: 17/17 structural checks; 7,264 codec assertions; Rust tests by default and with `tray`; Clippy clean |
+| New unit tests: choice of the language, saved setting, failed save, six complete catalogs with equal placeholders, form of address, direction of Arabic, fallback for one missing message | **PASS** |
+| Real app with `it-IT, de-AT, fr-FR`, then `tr-TR` while it ran | **PASS**: German, then Turkish as soon as the menu opened |
+| French chosen, restart with a German system, then Automatic, then a restart with an Arabic system | **PASS**: French stayed; German at once; Arabic after the restart; the settings file was the same as before the first choice |
+| Arabic: menu, submenu, status and error with an address and a setting name | **PASS**: mirrored; address and name keep their order |
+| Write-protected settings file | **PASS**: the language applies, the menu says that it is not saved, the file is unchanged. Writable again, **Restart** saved it |
+| Three switches with an open connection to the relay | **PASS**: the relay did not restart and answered on that connection |
+
+**Not run:** the Linux tray, also not compiled; real key presses and VoiceOver in the menu, which are AppKit's own; a review of the translations by native speakers.

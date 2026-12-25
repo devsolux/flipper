@@ -189,13 +189,15 @@ Run it with the settings in the process environment, or keep them in a private f
 
 ```bash
 cp config/relay.env.example config/relay.env && chmod 600 config/relay.env
-make tray                                            # desktop tray: status, Restart, Quit
+make tray                                            # desktop tray: status, Language, Restart, Quit
 target/release/flipper-mcp-relay --env-file config/relay.env   # headless server
 ```
 
 Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the settings before it touches the running relay; invalid settings keep the current relay. If the new address cannot be bound once the old relay stopped, the tray shows the error and a headless relay exits non-zero. Quit (the tray item, a quit request from macOS, `SIGINT` or `SIGTERM`) refuses new requests and device sessions, lets the admitted request finish (bounded by its 45-second timeout), then closes the tunnel. Neither action cancels early or retries.
 
 `Flipper MCP.app` runs the same relay from the menu bar. Opened without arguments, it reads `~/Library/Application Support/com.devsolux.flipper/relay.env` and creates it from the example, with mode `600`, when it is missing. The menu then names the settings that still hold a placeholder. **Open settings file** opens it in the text editor, and **Restart** applies the changes. Started with arguments, through a link or outside a bundle, the program is the command line relay.
+
+The menu uses the first language it supports in your system's list (English, German, Turkish, Spanish, French, Arabic), otherwise English. **Language** changes it at once and writes `FLIPPER_MCP_LANGUAGE=<id>` into the settings file; **Automatic** removes the line again. All other lines stay as they are. If the file cannot be written, or the settings come from the environment, the choice applies until you quit and the menu says so. On macOS the menu follows a change of the system language the next time it opens. On Linux the list comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` at the start, and the desktop decides whether an Arabic menu runs from right to left. Logs, `--help` and errors on the command line are English.
 
 The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static Linux programs of a release, leave the feature off.
 
