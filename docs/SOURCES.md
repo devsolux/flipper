@@ -4,6 +4,7 @@ Preparation date: 2026-10-21. Mutable upstream URLs below are references, not a 
 
 ## Project references
 
+- [flipper-mcp by Rooster Coop LLC](https://github.com/roostercoopllc/flipper-mcp) (MIT): the project this source baseline derives from; its copyright notice is kept in [LICENSE](../LICENSE)
 - [ESP32 Marauder repository](https://github.com/justcallmekoko/ESP32Marauder)
 - [Marauder CLI implementation, including machine protocol information](https://github.com/justcallmekoko/ESP32Marauder/blob/master/esp32_marauder/CommandLine.cpp)
 - [Marauder CLI declarations](https://github.com/justcallmekoko/ESP32Marauder/blob/master/esp32_marauder/CommandLine.h)

@@ -171,4 +171,8 @@ tests/           native C codec tests (Rust tests live beside their crates)
 
 ## License
 
-[MIT](LICENSE). The original license and attribution are preserved. Use Flipper MCP only with authorization over the hardware, radio environment, files and connected devices involved.
+[MIT](LICENSE), Copyright (c) DevSolux (www.devsolux.com). Flipper MCP derives from [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp) by Rooster Coop LLC, also under MIT, and `LICENSE` keeps that copyright notice. Include the complete file with every copy or binary you distribute; `firmware/`, `relay/` and `flipper-app/` each carry an identical copy.
+
+The license covers the software and its documentation. It does not cover `assets/flipper.png` (Flipper Devices' dolphin artwork), Flipper names and trademarks, or third-party dependencies, which keep their own terms.
+
+Use Flipper MCP only with authorization over the hardware, radio environment, files and connected devices involved.

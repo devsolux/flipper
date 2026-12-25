@@ -5,6 +5,7 @@ name = "flipper-mcp-scripts"
 version = "1.0.0"
 description = "Host-side helper scripts for Flipper MCP"
 requires-python = ">=3.12"
+license = "MIT"
 dependencies = []
 
 [tool.ruff]
