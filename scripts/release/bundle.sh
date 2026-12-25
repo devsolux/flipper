@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assemble the menu bar app "Flipper MCP.app" in OUT_DIR from a relay built with the `tray` feature:
-# the program, Info.plist, the project icon and LICENSE. Replaces an earlier copy in OUT_DIR. The app
+# the program, Info.plist, the app icon and LICENSE. Replaces an earlier copy in OUT_DIR. The app
 # is unsigned until apple.sh signs it. Prints its path.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,12 +23,14 @@ sed -e "s/@VERSION@/$version/" -e "s/@MINIMUM_SYSTEM@/$minimum/" \
   "$ROOT/scripts/release/Info.plist.in" > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 
-# Every icon size the 256-pixel source covers; macOS scales up the larger ones.
+# From one 1024-pixel image in the shape of Apple's icon grid. macOS makes the sizes below 64 pixels
+# itself: it puts a gray frame around smaller images whose shape differs by a pixel.
 iconset="$work/AppIcon.iconset"
 mkdir "$iconset"
-for image in 16:16x16 32:16x16@2x 32:32x32 64:32x32@2x 128:128x128 256:128x128@2x 256:256x256; do
+for image in 64:32x32@2x 128:128x128 256:128x128@2x 256:256x256 512:256x256@2x 512:512x512 \
+  1024:512x512@2x; do
   pixels="${image%%:*}"
-  sips -z "$pixels" "$pixels" "$ROOT/assets/flipper.png" --out "$iconset/icon_${image#*:}.png" >/dev/null
+  sips -z "$pixels" "$pixels" "$ROOT/assets/app-icon.png" --out "$iconset/icon_${image#*:}.png" >/dev/null
 done
 iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" "$iconset"
 printf '%s\n' "$app"

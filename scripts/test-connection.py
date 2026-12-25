@@ -57,7 +57,7 @@ def main() -> None:
     def request(method: str, identifier: int) -> Any:
         meta = {
             f"{META}protocolVersion": PROTOCOL_VERSION,
-            f"{META}clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.1"},
+            f"{META}clientInfo": {"name": "flipper-mcp-smoke-test", "version": "1.0.0"},
             f"{META}clientCapabilities": {},
         }
         payload = json.dumps(

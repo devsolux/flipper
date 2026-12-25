@@ -6,7 +6,9 @@
 //! closes. Nothing is cancelled early or retried. A quit request from macOS (logout, another
 //! program) stops the relay the same way.
 //!
-//! Every text is made from the current state and language, so a new language applies at once.
+//! Every text is made from the current state and language, so a new language applies at once. The
+//! menu follows Apple's Human Interface Guidelines: the state first, then what people use often, Quit
+//! last, and only the state has an icon.
 use crate::desktop;
 use anyhow::{Context, Error, Result, ensure};
 use flipper_mcp_relay::{
@@ -18,7 +20,11 @@ use std::{net::SocketAddr, sync::Arc};
 use tokio::{runtime::Runtime, sync::mpsc, task::JoinHandle};
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
-    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{
+        CheckMenuItem, IconMenuItem, Menu, MenuEvent, MenuItem, NativeIcon, PredefinedMenuItem,
+        Submenu,
+        accelerator::{Accelerator, CMD_OR_CTRL, Code},
+    },
 };
 use winit::{
     application::ApplicationHandler,
@@ -27,6 +33,10 @@ use winit::{
     window::WindowId,
 };
 
+/// One shape without colors, which macOS adapts to the menu bar: 18 points at two pixels per point.
+#[cfg(target_os = "macos")]
+const ICON_PNG: &[u8] = include_bytes!("../../assets/menu-bar.png");
+#[cfg(not(target_os = "macos"))]
 const ICON_PNG: &[u8] = include_bytes!("../../assets/flipper.png");
 const OPEN_SETTINGS: &str = "open-settings";
 const RESTART: &str = "restart";
@@ -141,7 +151,10 @@ async fn supervise(
         };
         match command {
             Command::Restart => {
-                report(Status::Restarting);
+                report(match supervisor.bind() {
+                    Some(_) => Status::Restarting,
+                    None => Status::Starting,
+                });
                 let result = supervisor.restart().await;
                 report(after_restart(result, &supervisor));
             }
@@ -312,7 +325,7 @@ impl ApplicationHandler<UserEvent> for TrayApp {
             }
             UserEvent::Status(Status::Stopped) => event_loop.exit(),
             UserEvent::Status(status) => {
-                if matches!(status, Status::Restarting) {
+                if matches!(status, Status::Starting | Status::Restarting) {
                     self.language.reload(&desktop::preferred_languages());
                 }
                 self.status = status;
@@ -327,11 +340,34 @@ impl ApplicationHandler<UserEvent> for TrayApp {
     }
 }
 
+/// The dot next to the state. The text always says the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Light {
+    Green,
+    Yellow,
+    Red,
+}
+
+impl Light {
+    fn icon(self) -> NativeIcon {
+        match self {
+            Self::Green => NativeIcon::StatusAvailable,
+            Self::Yellow => NativeIcon::StatusPartiallyAvailable,
+            Self::Red => NativeIcon::StatusUnavailable,
+        }
+    }
+}
+
 /// Everything the menu shows, in one language.
 #[derive(Debug, PartialEq, Eq)]
 struct View {
     rtl: bool,
+    light: Light,
+    running: bool,
+    /// The state in one sentence, and the same as a title with details.
     status: String,
+    title: String,
+    details: Vec<String>,
     not_saved: Option<String>,
     open_settings: String,
     language_menu: String,
@@ -349,29 +385,60 @@ struct View {
 impl View {
     fn new(status: &Status, setting: &LanguageSetting) -> Self {
         let language = setting.active;
-        let (message, can_restart, can_quit) = match status {
-            Status::Starting => (Message::Starting, false, true),
+        let text = |message: Message| message.text(language);
+        let (light, title, details, sentence) = match status {
+            Status::Starting => (Light::Yellow, Message::Starting, vec![], Message::Starting),
             Status::Running(bind) => {
                 let address = bind.to_string();
-                (Message::Running { address }, true, true)
+                let details = vec![address.clone()];
+                (
+                    Light::Green,
+                    Message::On,
+                    details,
+                    Message::Running { address },
+                )
             }
-            Status::Restarting => (Message::Restarting, false, true),
+            Status::Restarting => (
+                Light::Yellow,
+                Message::Restarting,
+                vec![],
+                Message::Restarting,
+            ),
             Status::RestartRefused { bind, error } => {
                 let address = bind.to_string();
                 let error = brief(error, language);
-                (Message::RestartRefused { address, error }, true, true)
+                let refused = text(Message::NotRestarted {
+                    error: error.clone(),
+                });
+                let details = vec![address.clone(), refused];
+                (
+                    Light::Yellow,
+                    Message::On,
+                    details,
+                    Message::RestartRefused { address, error },
+                )
             }
             Status::Failed(error) => {
                 let error = brief(error, language);
-                (Message::Failed { error }, true, true)
+                let details = vec![error.clone()];
+                (
+                    Light::Red,
+                    Message::Stopped,
+                    details,
+                    Message::Failed { error },
+                )
             }
-            Status::Stopping => (Message::Stopping, false, false),
-            Status::Stopped => (Message::Stopped, false, false),
+            Status::Stopping => (Light::Yellow, Message::Stopping, vec![], Message::Stopping),
+            Status::Stopped => (Light::Red, Message::Stopped, vec![], Message::Stopped),
         };
-        let text = |message: Message| message.text(language);
-        let status = text(message);
+        let has_relay = !matches!(status, Status::Starting | Status::Failed(_));
+        let status_text = text(sentence);
         Self {
             rtl: language.is_rtl(),
+            light,
+            running: matches!(status, Status::Running(_) | Status::RestartRefused { .. }),
+            title: text(title),
+            details,
             not_saved: setting.not_saved.as_ref().map(|error| {
                 let error = brief(error, language);
                 text(Message::LanguageNotSaved { error })
@@ -392,17 +459,24 @@ impl View {
                 }
             }),
             choice: setting.choice,
-            restart: text(Message::Restart),
-            can_restart,
+            restart: text(if has_relay {
+                Message::Restart
+            } else {
+                Message::Start
+            }),
+            can_restart: matches!(
+                status,
+                Status::Running(_) | Status::RestartRefused { .. } | Status::Failed(_)
+            ),
             quit: text(Message::Quit {
                 app: APP_NAME.into(),
             }),
-            can_quit,
+            can_quit: !matches!(status, Status::Stopping | Status::Stopped),
             tooltip: text(Message::Tooltip {
                 app: APP_NAME.into(),
-                status: status.clone(),
+                status: status_text.clone(),
             }),
-            status,
+            status: status_text,
         }
     }
 }
@@ -410,7 +484,7 @@ impl View {
 struct Ui {
     tray: TrayIcon,
     menu: Menu,
-    status: MenuItem,
+    status: IconMenuItem,
     not_saved: MenuItem,
     shows_not_saved: bool,
     open_settings: MenuItem,
@@ -424,11 +498,13 @@ struct Ui {
 impl Ui {
     /// The texts follow with the first call of `show`.
     fn new(settings_item: bool) -> Result<Self> {
-        let status = MenuItem::with_id("status", "", false, None);
+        // The usual shortcuts of a Mac app. They work while the menu is open.
+        let shortcut = |key| Some(Accelerator::new(CMD_OR_CTRL, key));
+        let status = IconMenuItem::with_id("status", "", false, None, None);
         let not_saved = MenuItem::with_id("not-saved", "", false, None);
-        let open_settings = MenuItem::with_id(OPEN_SETTINGS, "", true, None);
-        let restart = MenuItem::with_id(RESTART, "", false, None);
-        let quit = MenuItem::with_id(QUIT, "", true, None);
+        let open_settings = MenuItem::with_id(OPEN_SETTINGS, "", true, shortcut(Code::Comma));
+        let restart = MenuItem::with_id(RESTART, "", false, shortcut(Code::KeyR));
+        let quit = MenuItem::with_id(QUIT, "", true, shortcut(Code::KeyQ));
         let automatic = CheckMenuItem::with_id(LANGUAGE, "", true, false, None);
         let languages = Language::ALL.map(|language| {
             CheckMenuItem::with_id(
@@ -444,15 +520,20 @@ impl Ui {
         for language in &languages {
             language_menu.append(language)?;
         }
-        let menu = Menu::with_items(&[&status, &PredefinedMenuItem::separator()])?;
+        let separator = PredefinedMenuItem::separator;
+        let menu = Menu::with_items(&[&status, &separator(), &restart, &separator()])?;
         if settings_item {
             menu.append(&open_settings)?;
         }
-        menu.append_items(&[&language_menu, &restart, &quit])?;
+        menu.append_items(&[&language_menu, &separator(), &quit])?;
         let (rgba, width, height) = decode_icon()?;
-        let tray = TrayIconBuilder::new()
-            .with_id(APP_ID)
-            .with_icon(Icon::from_rgba(rgba, width, height)?)
+        let icon = Icon::from_rgba_with_scale(rgba, width, height, 2.0)?;
+        let tray = TrayIconBuilder::new().with_id(APP_ID);
+        #[cfg(target_os = "macos")]
+        let tray = tray.with_icon_templated(icon);
+        #[cfg(not(target_os = "macos"))]
+        let tray = tray.with_icon(icon);
+        let tray = tray
             .with_tooltip(APP_NAME)
             .with_menu(Box::new(menu.clone()))
             .build()?;
@@ -472,6 +553,7 @@ impl Ui {
     }
 
     fn show(&mut self, view: &View) {
+        self.status.set_native_icon(Some(view.light.icon()));
         self.status.set_text(&view.status);
         self.not_saved
             .set_text(view.not_saved.as_deref().unwrap_or_default());
@@ -485,6 +567,11 @@ impl Ui {
                 Ok(()) => self.shows_not_saved = !self.shows_not_saved,
                 Err(error) => tracing::error!("Cannot change the menu: {error}"),
             }
+        }
+        desktop::show_state(&self.menu, 0, Some(&view.title), &view.details, view.rtl);
+        if self.shows_not_saved {
+            let notice = view.not_saved.as_slice();
+            desktop::show_state(&self.menu, 1, None, notice, view.rtl);
         }
         self.open_settings.set_text(&view.open_settings);
         self.language_menu.set_text(&view.language_menu);
@@ -506,10 +593,11 @@ impl Ui {
         self.quit.set_enabled(view.can_quit);
         desktop::set_direction(&self.menu, view.rtl);
         let _ = self.tray.set_tooltip(Some(&view.tooltip));
+        desktop::show_activity(&self.tray, view.running, &view.tooltip);
     }
 }
 
-/// The project icon as 8-bit RGBA.
+/// The icon as 8-bit RGBA.
 fn decode_icon() -> Result<(Vec<u8>, u32, u32)> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(ICON_PNG));
     decoder.set_transformations(
@@ -531,10 +619,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn project_icon_decodes_to_square_rgba() {
+    fn icon_decodes_to_square_rgba() {
         let (rgba, width, height) = decode_icon().unwrap();
-        assert_eq!((width, height), (256, 256));
-        assert_eq!(rgba.len(), 256 * 256 * 4);
+        let side = if cfg!(target_os = "macos") { 36 } else { 256 };
+        assert_eq!((width, height), (side, side));
+        assert_eq!(rgba.len(), (side * side * 4) as usize);
     }
 
     /// A settings file of its own for each test, removed at the end.
@@ -706,6 +795,38 @@ mod tests {
     }
 
     #[test]
+    fn the_menu_offers_start_only_while_no_relay_runs() {
+        let file = SettingsFile::new("start", "");
+        let setting = file.start(&["en-US"]);
+        let bind = ([127, 0, 0, 1], 9090).into();
+        let error = || Error::new(Message::TokensEqual);
+        let running = View::new(&Status::Running(bind), &setting);
+        assert_eq!((running.light, &*running.title), (Light::Green, "Running"));
+        assert_eq!(running.details, ["127.0.0.1:9090"]);
+        assert_eq!((&*running.restart, running.can_restart), ("Restart", true));
+
+        let refused = Status::RestartRefused {
+            bind,
+            error: error(),
+        };
+        let refused = View::new(&refused, &setting);
+        assert_eq!((refused.light, &*refused.title), (Light::Yellow, "Running"));
+        assert_eq!(
+            refused.details,
+            [
+                "127.0.0.1:9090",
+                "Restart refused: Client and device tokens must differ"
+            ]
+        );
+        assert_eq!(refused.restart, "Restart");
+
+        let failed = View::new(&Status::Failed(error()), &setting);
+        assert_eq!((failed.light, &*failed.title), (Light::Red, "Stopped"));
+        assert_eq!((&*failed.restart, failed.can_restart), ("Start", true));
+        assert!(!failed.running);
+    }
+
+    #[test]
     fn every_state_of_the_relay_has_a_text_in_every_language() {
         let file = SettingsFile::new("states", "");
         let mut setting = file.start(&[]);
@@ -728,6 +849,8 @@ mod tests {
             .map(|status| View::new(&status, &setting))
             .map(|view| {
                 assert!(view.tooltip.contains(APP_NAME) && view.tooltip.contains(&view.status));
+                assert_eq!(view.running, view.light != Light::Red && view.can_restart);
+                assert!(!view.title.is_empty());
                 view.status
             });
             assert!(texts[3].contains("127.0.0.1:9090"));

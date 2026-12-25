@@ -53,7 +53,7 @@ fn main() -> Result<()> {
     // Never transmit while the Flipper expansion protocol owns the UART.
     loop {
         if let Ok(Some(line)) = uart.read_line(1000) {
-            if line == "PING|1.0.1" {
+            if line == "PING|1.0.0" {
                 break;
             }
         }

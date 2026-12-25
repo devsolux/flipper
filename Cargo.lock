@@ -1147,7 +1147,7 @@ dependencies = [
 
 [[package]]
 name = "flipper-mcp"
-version = "1.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "embuild",
@@ -1160,13 +1160,14 @@ dependencies = [
 
 [[package]]
 name = "flipper-mcp-relay"
-version = "1.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "axum",
  "block2 0.6.2",
  "flipper-mcp",
  "futures-util",
+ "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "png",

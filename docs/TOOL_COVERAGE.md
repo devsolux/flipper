@@ -13,7 +13,7 @@ Nine retained Flipper tools are default-enabled; 25 require explicit local opt-i
 
 ## Flipper: all 47 original definitions
 
-| Source tool | Module | 1.0.1 status | Default | Notes |
+| Source tool | Module | 1.0.0 status | Default | Notes |
 |---|---|---|---|---|
 | `ble_beacon` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
 | `ble_beacon_stop` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |

@@ -31,7 +31,7 @@ target/release/flipper-mcp-relay
 target/xtensa-esp32s2-espidf/release/flipper-mcp
 ```
 
-For the companion, from `flipper-app/` run the build command supported by the selected installed SDK (normally `ufbt`). Record the SDK revision and generated output. Its source version is 1.0.1; the Flipper FAP binary manifest stores major/minor version fields rather than a full three-part patch number.
+For the companion, from `flipper-app/` run the build command supported by the selected installed SDK (normally `ufbt`). Record the SDK revision and generated output. Its source version is 1.0.0; the Flipper FAP binary manifest stores major/minor version fields rather than a full three-part patch number.
 
 A successful ELF link does not prove it fits a flash partition. Inspect the actual partition table, generated flash images, firmware image size and runtime memory/stack usage. Do not compare the ELF file's total disk size to the flash capacity as a substitute.
 
@@ -82,7 +82,7 @@ An accepted finding belongs in the ignore file of its tool, with a reason and th
 | Command line program | `flipper-mcp-relay`, files start with the same name |
 | Programs inside the app | one, `flipper-mcp-relay`. Nothing keeps running after **Quit** |
 | Targets | `macos-aarch64`, `macos-x86_64`; the command line program also `linux-x86_64`, `linux-aarch64` |
-| Icon | `assets/flipper.png` |
+| Icon | `assets/app-icon.png`, 1024 pixels in the shape of Apple's icon grid, drawn from the pixels of `assets/flipper.png` |
 | Secrets | in the GitHub environment `apple-signing` |
 | Registries, servers | none |
 
@@ -195,13 +195,13 @@ target/release/flipper-mcp-relay --env-file config/relay.env   # headless server
 
 Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the settings before it touches the running relay; invalid settings keep the current relay. If the new address cannot be bound once the old relay stopped, the tray shows the error and a headless relay exits non-zero. Quit (the tray item, a quit request from macOS, `SIGINT` or `SIGTERM`) refuses new requests and device sessions, lets the admitted request finish (bounded by its 45-second timeout), then closes the tunnel. Neither action cancels early or retries.
 
-`Flipper MCP.app` runs the same relay from the menu bar. Opened without arguments, it reads `~/Library/Application Support/com.devsolux.flipper/relay.env` and creates it from the example, with mode `600`, when it is missing. The menu then names the settings that still hold a placeholder. **Open settings file** opens it in the text editor, and **Restart** applies the changes. Started with arguments, through a link or outside a bundle, the program is the command line relay.
+`Flipper MCP.app` runs the same relay from the menu bar. Opened without arguments, it reads `~/Library/Application Support/com.devsolux.flipper/relay.env` and creates it from the example, with mode `600`, when it is missing. The menu then names the settings that still hold a placeholder. **Open Settings File** opens it in the text editor, and **Start**, or **Restart** while a relay runs, applies the changes. Started with arguments, through a link or outside a bundle, the program is the command line relay.
 
 The menu uses the first language it supports in your system's list (English, German, Turkish, Spanish, French, Arabic), otherwise English. **Language** changes it at once and writes `FLIPPER_MCP_LANGUAGE=<id>` into the settings file; **Automatic** removes the line again. All other lines stay as they are. If the file cannot be written, or the settings come from the environment, the choice applies until you quit and the menu says so. On macOS the menu follows a change of the system language the next time it opens. On Linux the list comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` at the start, and the desktop decides whether an Arabic menu runs from right to left. Logs, `--help` and errors on the command line are English.
 
-The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static Linux programs of a release, leave the feature off.
+The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon (on macOS the one-color `assets/menu-bar.png`, which the system adapts to the menu bar) and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static Linux programs of a release, leave the feature off.
 
-Bind the relay to loopback behind a TLS reverse proxy. The board URL is `wss://YOUR_RELAY_HOST/tunnel`; client requests use `https://YOUR_RELAY_HOST/mcp`. Forward WebSocket Upgrade headers and disable proxy request buffering/timeouts that would invalidate the bounded request lifecycle. Do not enable wildcard CORS or log Authorization headers. Keep HTTP and WSS on the same authenticated relay instance. There is no multi-device load-balancing or session replication protocol in 1.0.1.
+Bind the relay to loopback behind a TLS reverse proxy. The board URL is `wss://YOUR_RELAY_HOST/tunnel`; client requests use `https://YOUR_RELAY_HOST/mcp`. Forward WebSocket Upgrade headers and disable proxy request buffering/timeouts that would invalidate the bounded request lifecycle. Do not enable wildcard CORS or log Authorization headers. Keep HTTP and WSS on the same authenticated relay instance. There is no multi-device load-balancing or session replication protocol in 1.0.0.
 
 ## Required release checks not yet completed
 

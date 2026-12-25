@@ -19,7 +19,7 @@ planned="$(rank "$plan")"
 
 newest="$("$(dirname -- "${BASH_SOURCE[0]}")/newest.sh")"
 [[ -n "$newest" ]] || { echo "There is no published release to compare with"; exit 0; }
-# No release before 1.0.1 had a Mac app, so there is no older file name to look for.
+# The first release had no Mac app, so there is no older file name to look for.
 package="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$newest" --jq '.assets[].name' |
   awk -v end="-$target.app.tar.gz" 'substr($0, length($0) - length(end) + 1) == end')"
 [[ -n "$package" ]] || { echo "$newest has no Mac app for $target to compare with"; exit 0; }

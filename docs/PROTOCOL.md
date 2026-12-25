@@ -61,11 +61,11 @@ The bundled `scripts/test-connection.py` sends only `server/discover` and `tools
 
 ## UART companion protocol
 
-The UART is 115200 baud. Frames terminate in LF; at most **2047 bytes before LF** are accepted. A final CR is tolerated. NUL, overflow, malformed IDs and invalid UTF-8 are rejected. On overflow, discard through the next newline; never execute a truncated prefix. The two components must both use the 1.0.1 handshake.
+The UART is 115200 baud. Frames terminate in LF; at most **2047 bytes before LF** are accepted. A final CR is tolerated. NUL, overflow, malformed IDs and invalid UTF-8 are rejected. On overflow, discard through the next newline; never execute a truncated prefix. The two components must both use the 1.0.0 handshake.
 
 ```text
-FAP -> ESP: PING|1.0.1
-ESP -> FAP: PONG|1.0.1
+FAP -> ESP: PING|1.0.0
+ESP -> FAP: PONG|1.0.0
 
 ESP -> FAP: CLI|<positive-u32-id>|<validated-command>
 ESP -> FAP: WRITE_FILE|<positive-u32-id>|<sandbox-path>|<encoded-text>

@@ -7,7 +7,7 @@ description: Runtime baselines, dependency version formatting, and the upgrade/c
 
 These rules are permanent. They apply alongside, and never override, the
 non-negotiable boundaries in the root `AGENTS.md`. The project's own version is
-`1.0.1` in every manifest (`[workspace.package].version` is the source of truth); change it
+`1.0.0` in every manifest (`[workspace.package].version` is the source of truth); change it
 only when the maintainer asks.
 Use modern APIs directly: no legacy workarounds, polyfills, or compatibility shims.
 
@@ -97,7 +97,7 @@ Node 24 APIs (`fetch`, `fs.rm`, `fs.glob`, `--env-file`, `node:test`) over packa
 2. **Edit manifests format-preservingly** (targeted edits, `cargo add`, `uv add`); keep
    comments, key order and trailing newlines.
 3. **Read changelogs** for every breaking bump (`0.Y` minor or major) in the crate source
-   under `~/.cargo/registry/src/` and migrate call sites. Example from the 1.0.0 upgrade:
+   under `~/.cargo/registry/src/` and migrate call sites. Example from an earlier upgrade:
    axum 0.8 `Message::Text` carries `Utf8Bytes`.
 4. **Edition changes**: before bumping the edition, run the old-edition code with
    `RUSTFLAGS="-W rust-2024-compatibility" cargo +stable check --workspace --all-targets`

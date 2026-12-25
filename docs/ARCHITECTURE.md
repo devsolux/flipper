@@ -18,7 +18,7 @@ There is no AI call inside this execution path. A caller's model may propose a t
 
 ## Startup and configuration
 
-The companion takes UART/expansion ownership and sends `PING|1.0.1`. The board waits before sending traffic. Configuration is read from the companion's SD path, passed as a complete framed record, validated against a candidate copy, saved as one NVS string, then acknowledged. Only a valid SSID, bearer token and tool configuration allow normal service startup. WiFi is **station mode only**; there is no hidden AP fallback or captive portal.
+The companion takes UART/expansion ownership and sends `PING|1.0.0`. The board waits before sending traffic. Configuration is read from the companion's SD path, passed as a complete framed record, validated against a candidate copy, saved as one NVS string, then acknowledged. Only a valid SSID, bearer token and tool configuration allow normal service startup. WiFi is **station mode only**; there is no hidden AP fallback or captive portal.
 
 On a later configuration change, both local and relayed admissions are disabled. Restarting the HTTP listener does not bypass this requirement: the board must reboot into the saved configuration. There is no migration from older NVS namespaces or old UART formats.
 
@@ -39,6 +39,8 @@ Stopping the relay (tray Quit, a quit request from macOS, `SIGINT`/`SIGTERM`) fi
 `Flipper MCP.app` contains only the relay. Started without arguments from inside its bundle, the program shows the tray and uses one fixed settings file, which it creates from `config/relay.env.example` when it is missing. The relay runs inside that one process, so quitting the app leaves nothing running.
 
 The tray menu speaks English, German, Turkish, Spanish, French or Arabic. One function, `resolve` in `relay/src/i18n.rs`, decides: the choice saved as `FLIPPER_MCP_LANGUAGE` in the settings file, else the first supported entry in the system's list of preferred languages, else English. The relay itself accepts the key and ignores it, so an unusable value never stops it.
+
+The menu follows Apple's Human Interface Guidelines: the state first, Quit last, and an icon only for the state. On macOS `relay/src/desktop.rs` gives the state a view of its own, because the system dims items that cannot be chosen and since macOS 27 hides menu icons. On Linux the item shows the same state as one sentence.
 
 The stop gate prevents newly admitted requests. It cannot undo already admitted physical actions or immediately interrupt a native handler occupying the companion worker. A FAP exit or cable loss is not an authenticated success response; the next physical transaction can fail and quarantine the adapter.
 

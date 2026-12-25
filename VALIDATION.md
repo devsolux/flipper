@@ -174,7 +174,7 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 - Exercise the hardware matrix and failure cases in `docs/BUILD.md`, including actual API/export compatibility, power/memory/stack/flash-partition use, GPIO invariance, file semantics, BLE/native radio lifecycle, TLS validation, WebSocket fragmentation/reconnection/destructor failure, local stop and cable/board/companion loss.
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**
 
-No source entry is marked hardware-verified. Version **1.0.1** identifies the current source; it is not evidence that the release blockers have passed.
+No source entry is marked hardware-verified. Version **1.0.0** identifies the current source; it is not evidence that the release blockers have passed.
 
 ## Dependency upgrade — 2026-12-23
 
@@ -288,3 +288,20 @@ The tray menu got six languages. Everything ran on macOS 27.3 (Apple silicon). T
 | `cargo audit` | **PASS**: no known vulnerability. Four "unmaintained" notes as before (`chrono`, `zbus_names`, `zvariant`, `zvariant_derive`) |
 
 **Held back:** matchit 0.8.4 and generic-array 0.14.7, which axum and crypto-common require in exactly these versions, and ESP-IDF v5.2.5 for the reason given in `docs/BUILD.md`. **Not run:** the ESP Xtensa build and the Linux builds.
+
+## Menu after Apple's guidelines — 2026-12-25
+
+The menu, its icon and the app icon follow Apple's Human Interface Guidelines as of December 2026. Everything ran on macOS 27.3 (Apple silicon), the real app as a copy with its own bundle ID, a temporary `HOME`, dummy tokens and its own port. A test library loaded into the app (not in the repository) read the menu, triggered its items through AppKit and took pictures. The source version went from 1.0.1, which was never released, back to 1.0.0 at the maintainer's request. The published `v1.0.0` is unchanged and has an older source.
+
+| Check | Outcome |
+|---|---|
+| `./scripts/test.sh` | **PASS**: 17/17 structural checks; 7,264 codec assertions; Rust tests by default and with `tray`; Clippy clean |
+| New unit test: dot, title, details, and **Start** or **Restart** for a running relay, a refused restart and a failed start | **PASS** |
+| `make fmt-check`, `make py-lint`, `make shell-lint`, `make test-release` | **PASS**; the release test first found old mentions of 1.0.0 that looked like forgotten copies, now reworded |
+| `./scripts/build-relay.sh`, `make app` for Apple silicon | **PASS** |
+| First start, running, refused restart, failed start, **Start**, **Quit** in the packed app | **PASS**: dot, texts and item names fit each state; the relay answered during a refused restart; Quit ended the app |
+| Pictures: dark in English, German and Arabic, light in English; notice for a language that is not saved | **PASS**: texts wrap and align with the items, Arabic is mirrored |
+| App icon as macOS draws it at 512, 128, 64, 32 and 16 points | **PASS** at every size, after images below 64 pixels were left out: macOS framed those in gray |
+| Icon in the menu bar | **PASS**: one-color template image of 18 points, dimmed while no relay runs, with the state as its accessibility label |
+
+**Not run:** real key presses for ⌘R, ⌘, and ⌘Q; VoiceOver itself; macOS versions before 27, where the state may start up to two points beside the other items; the Linux tray, also not compiled; the Intel app; firmware and FAP builds with the changed version; a review of the translations by native speakers.

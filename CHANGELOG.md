@@ -7,18 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-## 1.0.1 — 2026-12-24
-
 Bug-fix, dependency and licensing release that also moves to MCP 2026-07-28 and adds a Mac app. The tool list and the default permissions are unchanged. Update the firmware, the companion and the relay together: the UART handshake requires matching versions, and an older relay or board does not speak the new protocol version.
 
 ### Added
 
-- `Flipper MCP.app`, the relay as an app for the menu bar, for Macs with Apple silicon or Intel and macOS 11 or later. It creates its settings file `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by its owner. The menu names missing settings and has a new item, **Open settings file**. SoluxHub installs and updates the app from `Flipper-MCP-X.Y.Z-macos-{aarch64,x86_64}.app.tar.gz`; the `.dmg` files are for a download by hand. `make app` builds it locally.
+- `Flipper MCP.app`, the relay as an app for the menu bar, for Macs with Apple silicon or Intel and macOS 11 or later. It creates its settings file `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by its owner. The menu names missing settings and has a new item, **Open Settings File**. SoluxHub installs and updates the app from `Flipper-MCP-X.Y.Z-macos-{aarch64,x86_64}.app.tar.gz`; the `.dmg` files are for a download by hand. `make app` builds it locally.
 - The command line program for Macs with Intel.
 - The tray menu and the app speak English, German, Turkish, Spanish, French and Arabic, the last one from right to left. They follow the system's preferred languages. The new **Language** menu keeps another choice as `FLIPPER_MCP_LANGUAGE` in the settings file. Logs and the command line stay English.
 
 ### Changed
 
+- The tray menu follows Apple's Human Interface Guidelines. The state is a short word with a green, yellow or red dot, the address or the reason stands below it in small type, and long texts wrap instead of widening the menu. **Restart** is called **Start** while no relay runs, **Quit** stands alone at the end, and ⌘R, ⌘, and ⌘Q work while the menu is open.
+- On a Mac, the icon in the menu bar is one shape that fits light and dark menu bars; it is dimmed while no relay runs. The app has a new, sharp icon in Apple's shape with up to 1024 pixels.
 - **Renamed downloads:** the command line archives are now `flipper-mcp-relay-X.Y.Z-macos-aarch64.zip` and `flipper-mcp-relay-X.Y.Z-linux-{x86_64,aarch64}.tar.gz` instead of names with `apple-darwin` and `unknown-linux-musl`.
 - Releases: a pushed version tag now publishes the complete, signed release in one step, or nothing. There is no draft to publish by hand any more. A manual start of the workflow is a dry run.
 - Releases: Sigstore signs every file and `SHA256SUMS` and checks each bundle right away, also when Apple signed the Mac programs. GitHub attests the files as well.

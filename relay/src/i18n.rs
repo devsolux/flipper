@@ -111,7 +111,7 @@ macro_rules! messages {
 }
 
 messages! {
-    // The state of the relay, in the first line of the menu.
+    // The state of the relay in one sentence.
     Starting,
     Running { address },
     Restarting,
@@ -119,6 +119,9 @@ messages! {
     Failed { error },
     Stopping,
     Stopped,
+    // The same in short lines, below each other.
+    On,
+    NotRestarted { error },
     Tooltip { app, status },
     // The items of the menu.
     LanguageMenu,
@@ -126,6 +129,7 @@ messages! {
     AutomaticNow { language },
     LanguageNotSaved { error },
     OpenSettings,
+    Start,
     Restart,
     Quit { app },
     // What is wrong with the settings. Never contains a token.

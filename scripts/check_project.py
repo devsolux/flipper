@@ -6,6 +6,7 @@ import collections
 import json
 import plistlib
 import re
+import struct
 import subprocess
 import sys
 import tomllib
@@ -310,6 +311,14 @@ class ProjectChecks(unittest.TestCase):
         icon = (ROOT / "assets/flipper.png").read_bytes()
         self.assertEqual(icon[:8], b"\x89PNG\r\n\x1a\n")
         self.assertFalse((ROOT / "flipper.png").exists(), "the icon lives in assets/")
+        # Drawn from the project icon: the Mac app in Apple's size, and one shape for its menu bar.
+        for name, side, user in (
+            ("app-icon.png", 1024, "scripts/release/bundle.sh"),
+            ("menu-bar.png", 36, "relay/src/tray.rs"),
+        ):
+            image = (ROOT / "assets" / name).read_bytes()
+            self.assertEqual(image[:8] + image[16:24], icon[:8] + struct.pack(">II", side, side))
+            self.assertIn(f"assets/{name}", read(user))
         self.assertIn('include_bytes!("../../assets/flipper.png")', read("relay/src/tray.rs"))
         workflow = read(".github/workflows/release.yml")
         self.assertEqual(

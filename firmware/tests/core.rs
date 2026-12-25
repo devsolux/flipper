@@ -65,7 +65,7 @@ fn raw_response(server: &McpServer, request: Value) -> Value {
 }
 #[test]
 fn version_and_source_catalog_are_consistent() {
-    assert_eq!(flipper_mcp::VERSION, "1.0.1");
+    assert_eq!(flipper_mcp::VERSION, "1.0.0");
     let definitions: Vec<_> = builtin::register_all()
         .iter()
         .flat_map(|m| m.tools())
@@ -219,7 +219,7 @@ fn every_result_is_complete_and_names_the_server() {
         assert_eq!(result["resultType"], "complete", "{reply}");
         assert_eq!(
             result["_meta"]["io.modelcontextprotocol/serverInfo"],
-            json!({"name":"flipper-mcp","version":"1.0.1"})
+            json!({"name":"flipper-mcp","version":"1.0.0"})
         );
         assert_eq!(result["ttlMs"].is_u64(), cacheable, "{reply}");
         // The list depends on this board's allowlist: a shared cache must not pass it on.

@@ -7,8 +7,8 @@ App(
     sources=["flipper_mcp.c"],
     stack_size=4096,
     fap_category="Tools",
-    # Source release is 1.0.1; the FAP binary format stores major/minor only.
-    fap_version="1.0.1",
+    # Source release is 1.0.0; the FAP binary format stores major/minor only.
+    fap_version="1.0.0",
     fap_description="Flipper MCP companion with local provisioning and correlated UART.",
     fap_libs=["ble_profile"],
 )

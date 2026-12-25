@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-f39c12">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-f39c12">
   <img alt="Rust 1.100+, edition 2024" src="https://img.shields.io/badge/rust-1.100%2B%20%C2%B7%202024-b7410e">
   <img alt="MCP protocol 2026-07-28" src="https://img.shields.io/badge/MCP-2026--07--28-4c6ef5">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2f9e44"></a>
@@ -19,7 +19,7 @@
 ---
 
 > [!IMPORTANT]
-> **Flipper MCP 1.0.1 is a source release, not a hardware-validated binary.** Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally. ESP-IDF/Xtensa firmware builds, Flipper SDK builds and physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
+> **Flipper MCP 1.0.0 is a source release, not a hardware-validated binary.** Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally. ESP-IDF/Xtensa firmware builds, Flipper SDK builds and physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
 
 ## Overview
 
@@ -30,7 +30,7 @@ Flipper MCP lets a trusted MCP client operate a Flipper Zero through a fixed, de
 | **Firmware** | [`firmware/`](firmware/) | Rust MCP server on the ESP32-S2: fixed registry, deterministic policy, bearer authentication, correlated UART client, optional WSS tunnel |
 | **Companion** | [`flipper-app/`](flipper-app/) | Native Flipper FAP: local SD provisioning, versioned UART protocol, native Flipper API handlers |
 | **Relay** | [`relay/`](relay/) | Optional single-device HTTPS-to-WebSocket relay for remote clients; forwards authenticated envelopes and never interprets tools |
-| **Desktop tray** | [`relay/src/tray.rs`](relay/src/tray.rs) | Optional relay front end for the menu bar (macOS) or system tray (Linux): status, **Restart** and **Quit** |
+| **Desktop tray** | [`relay/src/tray.rs`](relay/src/tray.rs) | Optional relay front end for the menu bar (macOS) or system tray (Linux): status, **Start**/**Restart**, settings, language and **Quit** |
 | **Mac app** | [`relay/src/app.rs`](relay/src/app.rs) | `Flipper MCP.app`: the relay with its tray as an app for the menu bar, installed and updated by SoluxHub |
 
 ## Capabilities
@@ -65,7 +65,7 @@ Remote client -- HTTPS + client token --> optional relay (one device, desktop tr
 Optional, separate Marauder MCU <-- UART1 --> ESP32-S2 diagnostics adapter
 ```
 
-- The companion speaks a **versioned custom protocol**, not the stock Flipper CLI. Build both sides from the same source; the firmware waits for the companion's `PING|1.0.1` handshake before sending UART traffic.
+- The companion speaks a **versioned custom protocol**, not the stock Flipper CLI. Build both sides from the same source; the firmware waits for the companion's `PING|1.0.0` handshake before sending UART traffic.
 - Flipper UART: ESP32-S2 **GPIO43 TX / GPIO44 RX at 115200**. Optional Marauder UART: **GPIO1 TX / GPIO2 RX**, subject to board routing and electrical validation.
 - One outstanding transaction per physical adapter. A timeout means an **unknown outcome**; nothing is retried automatically.
 - Marauder is a separate MCU and firmware. BLE tools in this project run on the **Flipper**, not on the ESP32-S2.
@@ -128,8 +128,8 @@ The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE`
 `Flipper MCP.app` is the same relay for Macs with Apple silicon or Intel and macOS 11 or later. It lives in the menu bar and has no window and no Dock icon.
 
 1. Open it. The first start creates `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by you.
-2. Choose **Open settings file** in the menu, replace the placeholder tokens and save. Until then, the first menu line names what is missing.
-3. Choose **Restart**. The menu now shows the address of the running relay.
+2. Choose **Open Settings File** in the menu, replace the placeholder tokens and save. Until then, the top of the menu names what is missing.
+3. Choose **Start**. The menu now shows a green dot and the address of the running relay, and the item is called **Restart**. While no relay runs, the icon in the menu bar is dimmed.
 
 The menu speaks English, German, Turkish, Spanish, French and Arabic. It follows your system until you choose a language in the **Language** menu; **Automatic** follows the system again.
 
@@ -192,6 +192,6 @@ tests/           native C codec tests and release tests (Rust tests live beside 
 
 [MIT](LICENSE), Copyright (c) DevSolux (www.devsolux.com). Flipper MCP derives from [flipper-mcp](https://github.com/roostercoopllc/flipper-mcp) by Rooster Coop LLC, also under MIT, and `LICENSE` keeps that copyright notice. Include the complete file with every copy or binary you distribute; `firmware/`, `relay/` and `flipper-app/` each carry an identical copy.
 
-The license covers the software and its documentation. It does not cover `assets/flipper.png` (Flipper Devices' dolphin artwork), Flipper names and trademarks, or third-party dependencies, which keep their own terms.
+The license covers the software and its documentation. It does not cover the images in `assets/` (Flipper Devices' dolphin artwork, and icons made from it), Flipper names and trademarks, or third-party dependencies, which keep their own terms.
 
 Use Flipper MCP only with authorization over the hardware, radio environment, files and connected devices involved.

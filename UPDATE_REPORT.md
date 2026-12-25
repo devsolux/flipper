@@ -1,6 +1,6 @@
 # Flipper MCP — implementation report
 
-The native ESP32-S2 Rust server, matching native Flipper FAP, and optional single-device Rust relay are retained. Version declarations now use **1.0.1**. Legacy aliases, dynamic execution surfaces, misleading functionality, unused workspaces and deployment scaffolding are removed rather than migrated.
+The native ESP32-S2 Rust server, matching native Flipper FAP, and optional single-device Rust relay are retained. Version declarations now use **1.0.0**. Legacy aliases, dynamic execution surfaces, misleading functionality, unused workspaces and deployment scaffolding are removed rather than migrated.
 
 **Coverage is explicit:** 34 Flipper definitions retained in source, nine read-only by default and 25 requiring local opt-in. Of the original 47 definitions, 12 are removed and one additional saved-file Sub-GHz transmit operation is unimplemented and excluded. All 62 Marauder commands are tracked; only one optional diagnostic adapter is implemented in source, and **61 remain unimplemented**. No physical operation is marked hardware-verified.
 
@@ -45,4 +45,4 @@ Important release blockers remain: generate/review dependency locks; compile aga
 
 The board HTTP endpoint is plaintext and requires an isolated trusted LAN. SD/NVS credentials are not encrypted by this application. Local allowlisting is not per-target authorization. An already admitted native action cannot be undone by a local stop, and timeout/disconnection can leave an uncertain outcome. There is no automatic retry of such actions.
 
-**Completion boundary:** this delivers the cleaned, hardened 1.0.0 source baseline and a complete inventory. It does **not** deliver complete Marauder execution support, a proven production-ready release, or compiled/flash-tested firmware.
+**Completion boundary:** this delivers the cleaned, hardened source baseline and a complete inventory. It does **not** deliver complete Marauder execution support, a proven production-ready release, or compiled/flash-tested firmware.

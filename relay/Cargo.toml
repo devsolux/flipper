@@ -19,6 +19,7 @@ tray = [
     "dep:png",
     "dep:sys-locale",
     "dep:block2",
+    "dep:objc2",
     "dep:objc2-app-kit",
     "dep:objc2-foundation",
 ]
@@ -38,11 +39,43 @@ winit = { version = "0.30", default-features = false, features = ["x11", "waylan
 png = { version = "0.18", optional = true }
 sys-locale = { version = "0.3", optional = true }
 
-# The same versions as tray-icon's: menu direction and language changes on macOS.
+# The same versions as tray-icon's: what the menu needs from macOS itself (`src/desktop.rs`).
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6", optional = true }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSMenu", "NSMenuItem", "NSUserInterfaceLayout"], optional = true }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSLocale", "NSNotification", "NSOperation", "NSString"], optional = true }
+objc2 = { version = "0.6", default-features = false, features = ["std"], optional = true }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "objc2-core-foundation",
+    "NSAccessibilityProtocols",
+    "NSButton",
+    "NSColor",
+    "NSControl",
+    "NSFont",
+    "NSFontDescriptor",
+    "NSImage",
+    "NSImageView",
+    "NSLayoutConstraint",
+    "NSMenu",
+    "NSMenuItem",
+    "NSResponder",
+    "NSStackView",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSText",
+    "NSTextField",
+    "NSUserInterfaceLayout",
+    "NSView",
+], optional = true }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "block2",
+    "NSArray",
+    "NSGeometry",
+    "NSLocale",
+    "NSNotification",
+    "NSOperation",
+    "NSString",
+], optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

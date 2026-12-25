@@ -336,12 +336,12 @@ class Prepare(ReleaseTest):
         self.passes(self.run_in(copy, tool, "check"), VERSION)
         self.passes(self.run_in(copy, tool, "set", NEXT), NEXT)
         self.assertEqual(self.run_in(copy, tool).stdout, f"{NEXT}\n")
-        for wrong in ("1.0", "1.0.0-rc.1", "v1.0.0", "01.0.0"):
+        for wrong in ("1.0", f"{NEXT}-rc.1", f"v{NEXT}", f"0{NEXT}"):
             self.stops(self.run_in(copy, tool, "set", wrong), "version.py")
         # What still names the old version is history.
         left = self.run_in(copy, "git", "grep", "--files-with-matches", "--fixed-strings", VERSION)
-        history = {"CHANGELOG.md", "VALIDATION.md", "scripts/release/check-previous.sh"}
-        history |= {"Cargo.lock"}  # other packages can have the same version
+        # Other packages in Cargo.lock can have the same version.
+        history = {"CHANGELOG.md", "VALIDATION.md", "Cargo.lock"}
         self.assertLessEqual(set(left.stdout.split()), history)
         readme = copy / "README.md"
         readme.write_text(readme.read_text().replace(f"badge/version-{NEXT}-", "badge/"))

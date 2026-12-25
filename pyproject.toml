@@ -2,7 +2,7 @@
 # Dev tools: `uv sync`, then `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`.
 [project]
 name = "flipper-mcp-scripts"
-version = "1.0.1"
+version = "1.0.0"
 description = "Host-side helper scripts for Flipper MCP"
 requires-python = ">=3.12"
 license = "MIT"
