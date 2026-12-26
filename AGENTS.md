@@ -55,8 +55,13 @@ FAP SDK builds and physical-device test gates are described in `docs/BUILD.md`. 
 
 - `sign` and `publish` hold the write permissions, so they check out nothing and run no code from the repository. Their steps stay in the workflow file.
 - `scripts/release/check_files.py` holds the list of files a release contains, and `scripts/release/version.py` the list of files that repeat the version.
-- SoluxHub installs and updates the Mac app, so never add an updater to it. SoluxHub finds the package by its file name: never change the names.
 - `scripts/check_project.py` and `tests/test_release.py` enforce these rules.
+
+## Installation and updates
+
+- Only SoluxHub installs and updates this app. It gets versions and downloads from DevSolux Studio, and the files are in this repository's GitHub releases.
+- The app has no update logic of its own. Add none: no updater, no check for new versions, no update key, no `latest.json`.
+- SoluxHub accepts a file only with its exact name, its Sigstore bundle from this repository's release workflow, the app ID and the version of the tag. Never change these without a new contract.
 
 ## Dependency and runtime standards
 

@@ -242,7 +242,8 @@ class ProjectChecks(unittest.TestCase):
         for forbidden in ("pre-push", "make ci", "make security", "make test"):
             self.assertNotIn(forbidden, hooks)
         self.assertTrue(read("CLAUDE.md").startswith("@AGENTS.md\n"))
-        self.assertIn("\n## Checks and releases\n", read("AGENTS.md"))
+        for heading in ("Checks and releases", "Installation and updates"):
+            self.assertEqual(read("AGENTS.md").count(f"\n## {heading}\n"), 1, heading)
         for script in (
             "scripts/build.sh",
             "scripts/build-relay.sh",

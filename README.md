@@ -31,7 +31,7 @@ Flipper MCP lets a trusted MCP client operate a Flipper Zero through a fixed, de
 | **Companion** | [`flipper-app/`](flipper-app/) | Native Flipper FAP: local SD provisioning, versioned UART protocol, native Flipper API handlers |
 | **Relay** | [`relay/`](relay/) | Optional single-device HTTPS-to-WebSocket relay for remote clients; forwards authenticated envelopes and never interprets tools |
 | **Desktop tray** | [`relay/src/tray.rs`](relay/src/tray.rs) | Optional relay front end for the menu bar (macOS) or system tray (Linux): status, **Start**/**Restart**, settings, language and **Quit** |
-| **Mac app** | [`relay/src/app.rs`](relay/src/app.rs) | `Flipper MCP.app`: the relay with its tray as an app for the menu bar, installed and updated by SoluxHub |
+| **Mac app** | [`relay/src/app.rs`](relay/src/app.rs) | `Flipper MCP.app`: the relay with its tray as an app for the menu bar |
 
 ## Capabilities
 
@@ -127,13 +127,16 @@ The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE`
 
 `Flipper MCP.app` is the same relay for Macs with Apple silicon or Intel and macOS 11 or later. It lives in the menu bar and has no window and no Dock icon.
 
-1. Open it. The first start creates `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by you.
-2. Choose **Open Settings File** in the menu, replace the placeholder tokens and save. Until then, the top of the menu names what is missing.
-3. Choose **Start**. The menu now shows a green dot and the address of the running relay, and the item is called **Restart**. While no relay runs, the icon in the menu bar is dimmed.
+1. Download the disk image for your Mac from the [release page](https://github.com/devsolux/flipper/releases) and drag the app into **Applications**.
+2. Open it. The first start creates `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by you.
+3. Choose **Open Settings File** in the menu, replace the placeholder tokens and save. Until then, the top of the menu names what is missing.
+4. Choose **Start**. The menu now shows a green dot and the address of the running relay, and the item is called **Restart**. While no relay runs, the icon in the menu bar is dimmed.
 
 The menu speaks English, German, Turkish, Spanish, French and Arabic. It follows your system until you choose a language in the **Language** menu; **Automatic** follows the system again.
 
-SoluxHub installs the app and its updates. Or download the disk image from the [release page](https://github.com/devsolux/flipper/releases), also for an update. Choose **Quit** before an update. The settings file stays. An update replaces the relay, never the firmware on the board. The command line program for macOS and Linux is on the same page.
+To update, choose **Quit**, download the new disk image and replace the app. The settings file stays. An update replaces the relay, never the firmware on the board. The command line program for macOS and Linux is on the same page.
+
+The app does not look for new versions itself. SoluxHub, DevSolux's own app for installing and updating, does both for it, but is not available to the public yet.
 
 ## Make targets
 

@@ -305,3 +305,17 @@ The menu, its icon and the app icon follow Apple's Human Interface Guidelines as
 | Icon in the menu bar | **PASS**: one-color template image of 18 points, dimmed while no relay runs, with the state as its accessibility label |
 
 **Not run:** real key presses for ⌘R, ⌘, and ⌘Q; VoiceOver itself; macOS versions before 27, where the state may start up to two points beside the other items; the Linux tray, also not compiled; the Intel app; firmware and FAP builds with the changed version; a review of the translations by native speakers.
+
+## New start and texts about updates — 2026-12-26
+
+The changelog begins again with one section, and all texts say the same about installation and updates: SoluxHub does both with data from DevSolux Studio, and the app has no update logic. No program code changed. Sections above that name `v1.0.0` of 2026-12-11, 1.0.1 or 1.0.2 describe copies from before the new start.
+
+| Check (macOS 27.3, Apple silicon) | Outcome |
+|---|---|
+| `./scripts/test.sh --static`, `make py-lint`, `make shell-lint`, `make test-release` | **PASS**: 17/17 structural checks; 7,264 codec assertions; 24 release tests |
+| `notes.sh` for this version | **PASS**: the text of the new changelog section, the download by hand first |
+| `newest.sh` and `check-previous.sh` against a real repository without releases (read only) | **PASS**: they find nothing to compare and end without an error |
+| Search for an updater, its keys and update files | **PASS**: only the rule in `AGENTS.md` and the test that forbids them |
+| Settings of the earlier release against this source | **PASS**: the example files `relay.env` and `config.txt` have the same keys, and `firmware/src/config` is unchanged |
+
+**Not run:** Rust tests and builds, because no program code changed; the workflow on GitHub, which has not run in its present form.

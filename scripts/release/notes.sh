@@ -36,7 +36,7 @@ $(row "flipper-mcp-relay-$VERSION-macos-x86_64.zip" "Command line program with t
 $(row "flipper-mcp-relay-$VERSION-linux-x86_64.tar.gz" "Command line program, Linux x86_64, static, without a tray")
 $(row "flipper-mcp-relay-$VERSION-linux-aarch64.tar.gz" "Command line program, Linux arm64, static, without a tray")
 
-SoluxHub uses the two \`.app.tar.gz\` files.
+The two \`.app.tar.gz\` files are for SoluxHub.
 
 ## Changes
 
@@ -44,10 +44,10 @@ $changes
 
 **Full changelog:** [CHANGELOG.md]($repo_url/blob/$tag/CHANGELOG.md)
 
-## Update
+## Install and update
 
-- **Mac app:** update it with SoluxHub. Or choose **Quit** in its menu, download the new disk image and replace the app. The settings stay.
-- **Command line program, on macOS and Linux:** download the new version and replace the program.
+- **Mac app:** download the disk image for your Mac and drag the app into **Applications**. For an update, choose **Quit** in its menu first, then replace the app. The settings stay. SoluxHub, once you have it, installs and updates the app for you; the app itself never looks for a new version.
+- **Command line program, on macOS and Linux:** download the archive and unpack it. For an update, replace the program.
 NOTES
 
 if [[ "$MACOS_SIGNING" != notarized ]]; then

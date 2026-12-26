@@ -100,6 +100,12 @@ There is no desktop app for Linux: the app mode exists only for macOS, and the L
 
 `scripts/release/check_files.py` holds this list. The workflow stops when a file is missing, additional or has another name.
 
+### How a release reaches a person
+
+The files are stored only in this repository's GitHub releases. DevSolux Studio reads the list of releases, tells SoluxHub which version exists and redirects a download to the file on GitHub. SoluxHub asks only Studio, checks the file name, the Sigstore bundle, the app ID and the version, and then installs or updates the Mac app. Studio only delivers and proves nothing, so a wrong link there cannot install a foreign app. The app has no part in this.
+
+SoluxHub is not available to the public yet. Until then, everyone else downloads the disk image by hand. The command line program is always downloaded by hand.
+
 ### Make a release
 
 1. Set the version with `scripts/release/version.py set X.Y.Z`, write the section `## X.Y.Z — YYYY-MM-DD` with the day of the release in `CHANGELOG.md` and commit both to `main`. The commit message contains no `[skip ci]` or similar mark, otherwise GitHub ignores the tag too.
