@@ -102,7 +102,7 @@ There is no desktop app for Linux: the app mode exists only for macOS, and the L
 
 ### Make a release
 
-1. Set the version with `scripts/release/version.py set X.Y.Z`, write the section `## X.Y.Z` in `CHANGELOG.md` and commit both to `main`. The commit message contains no `[skip ci]` or similar mark, otherwise GitHub ignores the tag too.
+1. Set the version with `scripts/release/version.py set X.Y.Z`, write the section `## X.Y.Z — YYYY-MM-DD` with the day of the release in `CHANGELOG.md` and commit both to `main`. The commit message contains no `[skip ci]` or similar mark, otherwise GitHub ignores the tag too.
 2. Run `make release-check`. If it fails, fix the cause, commit and start again.
 3. Run `make release-tag`. It refuses when files are uncommitted, when the last check did not pass for exactly this commit, or when the tag exists.
 4. Push the branch, then only this tag: `git push origin main`, then `git push origin vX.Y.Z`. Never use `git push --tags`.
@@ -111,6 +111,14 @@ There is no desktop app for Linux: the app mode exists only for macOS, and the L
 A manual start of the workflow is a **dry run**, also when it selects a tag. It builds, signs and checks the same files, keeps them as workflow artifacts for five days and never touches a release. A dry run on `main` also saves the build cache. A run for a tag only reads that cache and works without it.
 
 A published release is never changed. To withdraw a version, mark its release as a prerelease and publish a higher version. SoluxHub never goes back to an older one.
+
+### New start in December 2026
+
+The owner decided to begin again with the first version number. For this, and only for this, the one release of 11 December 2026 and its tag are deleted, and the tag is used a second time. The rules above apply again without exception as soon as the new release is published. Until then the tag may be deleted and set again if the workflow fails and the code has to change, each time only after the owner's yes.
+
+- **Copies from before:** the deleted release held only the command line program, never the Mac app. A Mac app that somebody built from the source has the same or a higher version, so SoluxHub offers no update for it. It is moved to the Trash once. Its settings are stored outside the app and stay.
+- **Board and companion:** their handshake compares only the version, so it cannot tell a copy from before the new start from a current one. Both are built and installed again together.
+- **Sigstore:** its public log cannot be deleted. The files of the deleted release keep a valid proof for this repository and this tag. The current files are the ones in `SHA256SUMS` on the release page.
 
 ### What the workflow does
 

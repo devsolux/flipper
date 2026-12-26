@@ -191,7 +191,7 @@ No source entry is marked hardware-verified. Version **1.0.0** identifies the cu
 
 ## Bug hunt — 2026-12-23
 
-A source review of the relay, board, companion and scripts, compared with the Flipper firmware 1.5.1, `esp-idf-svc` 0.54.2 and MCP 2025-11-25 sources. The fixes are listed in `CHANGELOG.md`.
+A source review of the relay, board, companion and scripts, compared with the Flipper firmware 1.5.1, `esp-idf-svc` 0.54.2 and MCP 2025-11-25 sources. The fixes are listed in `CHANGELOG.md` as of commit `1d78333`.
 
 | Check | Outcome |
 |---|---|
