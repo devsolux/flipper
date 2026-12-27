@@ -8,9 +8,12 @@
 //!
 //! Every text is made from the current state and language, so a new language applies at once. The
 //! menu follows Apple's Human Interface Guidelines: the state first, then what people use often, Quit
-//! last, and only the state has an icon.
+//! last, and only the state has an icon. Only the Mac has an About window, because the Linux tray
+//! comes without a toolkit for windows.
 use crate::desktop;
 use anyhow::{Context, Error, Result, ensure};
+#[cfg(target_os = "macos")]
+use flipper_mcp_relay::about::{About, bundled_notes};
 use flipper_mcp_relay::{
     APP_ID, APP_NAME,
     i18n::{Language, Message, explain, isolate, resolve, shorten},
@@ -40,6 +43,7 @@ const ICON_PNG: &[u8] = include_bytes!("../../assets/menu-bar.png");
 const ICON_PNG: &[u8] = include_bytes!("../../assets/flipper.png");
 const OPEN_SETTINGS: &str = "open-settings";
 const RESTART: &str = "restart";
+const ABOUT: &str = "about";
 const QUIT: &str = "quit";
 /// Followed by a language ID, or by nothing for Automatic.
 const LANGUAGE: &str = "language-";
@@ -111,6 +115,8 @@ pub fn run(source: Source, open_settings: Option<OpenSettings>) -> Result<()> {
         status: Status::Starting,
         language,
         ui: None,
+        #[cfg(target_os = "macos")]
+        about: None,
         failure: None,
     };
     let looped = event_loop.run_app(&mut app);
@@ -245,6 +251,9 @@ struct TrayApp {
     status: Status,
     language: LanguageSetting,
     ui: Option<Ui>,
+    /// The window that was opened last. It may be closed by now.
+    #[cfg(target_os = "macos")]
+    about: Option<About>,
     failure: Option<Error>,
 }
 
@@ -263,6 +272,22 @@ impl TrayApp {
         if let Some(ui) = &mut self.ui {
             ui.show(&View::new(&self.status, &self.language));
         }
+        #[cfg(target_os = "macos")]
+        if let Some(about) = &self.about {
+            about.translate(self.language.active);
+        }
+    }
+
+    /// Opens the window, or brings the open one to the front.
+    #[cfg(target_os = "macos")]
+    fn show_about(&mut self) {
+        let open = self.about.take().filter(About::is_open);
+        let about = open.unwrap_or_else(|| {
+            let notes = bundled_notes();
+            About::new(notes.as_ref(), self.language.active)
+        });
+        about.show();
+        self.about = Some(about);
     }
 
     /// Waits until the relay has stopped. After the first call there is nothing left to do.
@@ -309,6 +334,8 @@ impl ApplicationHandler<UserEvent> for TrayApp {
             UserEvent::Menu(event) if event.id == RESTART => {
                 self.send(event_loop, Command::Restart);
             }
+            #[cfg(target_os = "macos")]
+            UserEvent::Menu(event) if event.id == ABOUT => self.show_about(),
             UserEvent::Menu(event) if event.id == QUIT => self.send(event_loop, Command::Quit),
             UserEvent::Menu(event) => {
                 if let Some(id) = event.id.as_ref().strip_prefix(LANGUAGE) {
@@ -377,6 +404,7 @@ struct View {
     choice: Option<Language>,
     restart: String,
     can_restart: bool,
+    about: String,
     quit: String,
     can_quit: bool,
     tooltip: String,
@@ -468,6 +496,9 @@ impl View {
                 status,
                 Status::Running(_) | Status::RestartRefused { .. } | Status::Failed(_)
             ),
+            about: text(Message::About {
+                app: APP_NAME.into(),
+            }),
             quit: text(Message::Quit {
                 app: APP_NAME.into(),
             }),
@@ -492,6 +523,7 @@ struct Ui {
     automatic: CheckMenuItem,
     languages: [CheckMenuItem; 6],
     restart: MenuItem,
+    about: MenuItem,
     quit: MenuItem,
 }
 
@@ -504,6 +536,7 @@ impl Ui {
         let not_saved = MenuItem::with_id("not-saved", "", false, None);
         let open_settings = MenuItem::with_id(OPEN_SETTINGS, "", true, shortcut(Code::Comma));
         let restart = MenuItem::with_id(RESTART, "", false, shortcut(Code::KeyR));
+        let about = MenuItem::with_id(ABOUT, "", true, None);
         let quit = MenuItem::with_id(QUIT, "", true, shortcut(Code::KeyQ));
         let automatic = CheckMenuItem::with_id(LANGUAGE, "", true, false, None);
         let languages = Language::ALL.map(|language| {
@@ -525,7 +558,11 @@ impl Ui {
         if settings_item {
             menu.append(&open_settings)?;
         }
-        menu.append_items(&[&language_menu, &separator(), &quit])?;
+        menu.append_items(&[&language_menu, &separator()])?;
+        if cfg!(target_os = "macos") {
+            menu.append(&about)?;
+        }
+        menu.append(&quit)?;
         let (rgba, width, height) = decode_icon()?;
         let icon = Icon::from_rgba_with_scale(rgba, width, height, 2.0)?;
         let tray = TrayIconBuilder::new().with_id(APP_ID);
@@ -548,6 +585,7 @@ impl Ui {
             automatic,
             languages,
             restart,
+            about,
             quit,
         })
     }
@@ -589,6 +627,7 @@ impl Ui {
         }
         self.restart.set_text(&view.restart);
         self.restart.set_enabled(view.can_restart);
+        self.about.set_text(&view.about);
         self.quit.set_text(&view.quit);
         self.quit.set_enabled(view.can_quit);
         desktop::set_direction(&self.menu, view.rtl);
@@ -851,6 +890,7 @@ mod tests {
                 assert!(view.tooltip.contains(APP_NAME) && view.tooltip.contains(&view.status));
                 assert_eq!(view.running, view.light != Light::Red && view.can_restart);
                 assert!(!view.title.is_empty());
+                assert!(view.about.contains(APP_NAME));
                 view.status
             });
             assert!(texts[3].contains("127.0.0.1:9090"));

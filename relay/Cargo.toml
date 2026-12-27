@@ -22,6 +22,9 @@ tray = [
     "dep:objc2",
     "dep:objc2-app-kit",
     "dep:objc2-foundation",
+    "dep:pulldown-cmark",
+    "dep:serde",
+    "dep:serde_json",
 ]
 
 [dependencies]
@@ -39,7 +42,8 @@ winit = { version = "0.30", default-features = false, features = ["x11", "waylan
 png = { version = "0.18", optional = true }
 sys-locale = { version = "0.3", optional = true }
 
-# The same versions as tray-icon's: what the menu needs from macOS itself (`src/desktop.rs`).
+# The same versions as tray-icon's: what the menu and the About window need from macOS itself
+# (`src/desktop.rs`, `src/about.rs`).
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6", optional = true }
 objc2 = { version = "0.6", default-features = false, features = ["std"], optional = true }
@@ -47,36 +51,72 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std",
     "objc2-core-foundation",
     "NSAccessibilityProtocols",
+    "NSApplication",
+    "NSAttributedString",
+    "NSBox",
     "NSButton",
     "NSColor",
     "NSControl",
+    "NSEvent",
     "NSFont",
     "NSFontDescriptor",
+    "NSGraphics",
     "NSImage",
     "NSImageView",
+    "NSLayoutAnchor",
     "NSLayoutConstraint",
+    "NSLayoutManager",
     "NSMenu",
     "NSMenuItem",
+    "NSParagraphStyle",
     "NSResponder",
+    "NSScreen",
+    "NSScrollView",
     "NSStackView",
     "NSStatusBarButton",
     "NSStatusItem",
     "NSText",
+    "NSTextContainer",
     "NSTextField",
+    "NSTextStorage",
+    "NSTextView",
     "NSUserInterfaceLayout",
     "NSView",
+    "NSWindow",
 ], optional = true }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
     "block2",
     "NSArray",
+    "NSAttributedString",
+    "NSBundle",
+    "NSData",
+    "NSDictionary",
     "NSGeometry",
     "NSLocale",
     "NSNotification",
     "NSOperation",
     "NSString",
 ], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+
+# What `build.rs` needs to pick the release notes for the About window.
+[build-dependencies]
+pulldown-cmark = { version = "0.13", default-features = false, optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
 tokio = { version = "1", features = ["io-util"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSClipView", "NSGraphicsContext"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSDate", "NSRunLoop"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+
+# Builds the real window, and AppKit wants the main thread for that.
+[[test]]
+name = "about_window"
+harness = false
+required-features = ["tray"]

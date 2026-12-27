@@ -203,7 +203,7 @@ Run it with the settings in the process environment, or keep them in a private f
 
 ```bash
 cp config/relay.env.example config/relay.env && chmod 600 config/relay.env
-make tray                                            # desktop tray: status, Language, Restart, Quit
+make tray                                            # desktop tray: status, Restart, Language, About, Quit
 target/release/flipper-mcp-relay --env-file config/relay.env   # headless server
 ```
 
@@ -212,6 +212,8 @@ Restart (the tray item, or `SIGHUP` when headless) re-reads and validates the se
 `Flipper MCP.app` runs the same relay from the menu bar. Opened without arguments, it reads `~/Library/Application Support/com.devsolux.flipper/relay.env` and creates it from the example, with mode `600`, when it is missing. The menu then names the settings that still hold a placeholder. **Open Settings File** opens it in the text editor, and **Start**, or **Restart** while a relay runs, applies the changes. Started with arguments, through a link or outside a bundle, the program is the command line relay.
 
 The menu uses the first language it supports in your system's list (English, German, Turkish, Spanish, French, Arabic), otherwise English. **Language** changes it at once and writes `FLIPPER_MCP_LANGUAGE=<id>` into the settings file; **Automatic** removes the line again. All other lines stay as they are. If the file cannot be written, or the settings come from the environment, the choice applies until you quit and the menu says so. On macOS the menu follows a change of the system language the next time it opens. On Linux the list comes from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` at the start, and the desktop decides whether an Arabic menu runs from right to left. Logs, `--help` and errors on the command line are English.
+
+**About Flipper MCP**, only on a Mac, opens a window with the icon, the name, the version and what is new in this version. The notes are the version's section of `CHANGELOG.md`. `relay/build.rs` picks it with a Markdown parser while the relay is built, compares the heading with the version in `Cargo.toml` and puts only this section into the program, without the targets of its links. This needs neither Git nor a network, and a change of the changelog or the version builds it again. When the section is missing, empty, there twice or has a malformed heading, the build warns and the window says that there are no notes. The notes keep the language of the changelog. Command line users find the version with `--version`.
 
 The tray is the relay cargo feature `tray` (`tray-icon` with the pure-Rust StatusNotifierItem backend on Linux, so no GTK; a `winit` event loop). It needs a desktop session, uses `assets/flipper.png` as its icon (on macOS the one-color `assets/menu-bar.png`, which the system adapts to the menu bar) and `com.devsolux.flipper` as its tray ID. On macOS it is a menu-bar item without a Dock icon. Server builds, including the static Linux programs of a release, leave the feature off.
 

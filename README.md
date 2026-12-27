@@ -125,7 +125,7 @@ The settings file must be private (`chmod 600`) and uses the literal `KEY=VALUE`
 
 ### Mac app
 
-`Flipper MCP.app` is the same relay for Macs with Apple silicon or Intel and macOS 11 or later. It lives in the menu bar and has no window and no Dock icon.
+`Flipper MCP.app` is the same relay for Macs with Apple silicon or Intel and macOS 11 or later. It lives in the menu bar and has no Dock icon. Its only window is **About Flipper MCP**, which shows the version and what is new in it.
 
 1. Download the disk image for your Mac from the [release page](https://github.com/devsolux/flipper/releases) and drag the app into **Applications**.
 2. Open it. The first start creates `~/Library/Application Support/com.devsolux.flipper/relay.env`, readable only by you.
@@ -164,7 +164,7 @@ GitHub Actions only makes releases. All tests and scans run locally, once before
 - signs every file and the list `SHA256SUMS` with Sigstore cosign;
 - publishes the complete release in one step, or nothing at all.
 
-Release notes come from the version's section in [CHANGELOG.md](CHANGELOG.md). Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for the files, the steps and how to check a download.
+Release notes come from the version's section in [CHANGELOG.md](CHANGELOG.md), and so do the notes in the About window of the Mac app. Firmware and the companion are not part of a release. See [Releases](docs/BUILD.md#releases) for the files, the steps and how to check a download.
 
 ## Security
 

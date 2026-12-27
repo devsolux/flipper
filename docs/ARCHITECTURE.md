@@ -42,6 +42,8 @@ The tray menu speaks English, German, Turkish, Spanish, French or Arabic. One fu
 
 The menu follows Apple's Human Interface Guidelines: the state first, Quit last, and an icon only for the state. On macOS `relay/src/desktop.rs` gives the state a view of its own, because the system dims items that cannot be chosen and since macOS 27 hides menu icons. On Linux the item shows the same state as one sentence.
 
+The About window (`relay/src/about.rs`) exists only on macOS, because the Linux tray comes without a toolkit for windows. It shows the running version and the release notes that `relay/build.rs` took from this version's section of `CHANGELOG.md`. The program contains no other part of the changelog, compares the version of the notes with its own before it shows them, and opens no connection for the window.
+
 The stop gate prevents newly admitted requests. It cannot undo already admitted physical actions or immediately interrupt a native handler occupying the companion worker. A FAP exit or cable loss is not an authenticated success response; the next physical transaction can fail and quarantine the adapter.
 
 ## Capability truth

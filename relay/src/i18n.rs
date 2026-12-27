@@ -131,7 +131,13 @@ messages! {
     OpenSettings,
     Start,
     Restart,
+    /// Also the title of the window that this item opens.
+    About { app },
     Quit { app },
+    // The About window.
+    Version { version },
+    WhatsNew,
+    NoReleaseNotes,
     // What is wrong with the settings. Never contains a token.
     SettingMissing { setting },
     TokenInvalid { setting },

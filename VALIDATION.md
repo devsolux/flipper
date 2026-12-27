@@ -319,3 +319,21 @@ The changelog begins again with one section, and all texts say the same about in
 | Settings of the earlier release against this source | **PASS**: the example files `relay.env` and `config.txt` have the same keys, and `firmware/src/config` is unchanged |
 
 **Not run:** Rust tests and builds, because no program code changed; the workflow on GitHub, which has not run in its present form.
+
+## About window and changelog format — 2026-12-27
+
+The Mac menu got **About Flipper MCP**, and `CHANGELOG.md` uses the headings of Keep a Changelog (`## [X.Y.Z] - YYYY-MM-DD`). Everything ran on macOS 27.3 (Apple silicon) with Rust 1.101.0. The packed app ran outside the source tree with a temporary `HOME`, in a sandbox without any network and without access to this repository. A test library loaded into the app (not in the repository) chose the menu item, sent key and scroll events and took pictures.
+
+| Check | Outcome |
+|---|---|
+| `./scripts/test.sh` | **PASS**: 17/17 structural checks; 7,264 codec assertions; Rust tests by default and with `tray`; Clippy clean |
+| Choice of the section: other versions, prerelease, twice, missing, empty, wrong or no date, CRLF, nested lists, headings in code and quotations, private links | **PASS** (unit tests in `relay/src/changelog.rs`) |
+| Notes of another version, damaged or empty notes at run time | **PASS**: treated as missing |
+| `relay/tests/about_window.rs` with the real window: one entry, no notes and 1,000 entries | **PASS**: the panel is 450 points high and the window has the same size each time; End reaches the last line; long lines wrap; a low screen shortens only the panel, and it returns to 450 points |
+| Build from a copy without `.git`, offline, with private links and other versions in the changelog | **PASS**: the bundle holds only the section of the version; a changed version or changelog changes it; without a section or file it is empty |
+| Packed app: open, choose again, Escape, ⌘W, open again, six languages, light and dark | **PASS**: one window; the reading position stays, and a new window starts at the top; closing returns to the app that was in front; no network socket |
+| Packed app built without a changelog | **PASS**: name and version stay, the panel says that there are no notes |
+| `make app` for Apple silicon; `cargo check` with `tray` and Rust 1.100.0; `make py-lint`, `make shell-lint`, `make test-release` | **PASS** |
+| `cargo audit` | **PASS**: no known vulnerability, the same four "unmaintained" notes. New crates: pulldown-cmark 0.13.6 and unicase 2.10.0, used only while building and testing |
+
+**Not run:** a click with a real mouse and VoiceOver; a second display and a changed resolution, for which the test only passes another area to the window; larger system text; the Intel app; macOS versions before 27; the Linux tray, which has no About item and was not compiled; a review of the translations by native speakers.

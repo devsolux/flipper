@@ -27,7 +27,8 @@ if [[ "$MODE" == all ]]; then
   command -v cargo >/dev/null || { echo 'FAIL: Rust tests were NOT run; Cargo is missing. --static runs only structural/C checks.' >&2; exit 1; }
   cargo +stable test --workspace
   cargo +stable clippy --workspace --all-targets -- -D warnings
-  # The optional desktop tray (relay feature `tray`); compiles without a display.
+  # The optional desktop tray (relay feature `tray`). Without a desktop session, the test of the
+  # About window says NOT RUN.
   cargo +stable test --package flipper-mcp-relay --features tray
   cargo +stable clippy --package flipper-mcp-relay --all-targets --features tray -- -D warnings
 else

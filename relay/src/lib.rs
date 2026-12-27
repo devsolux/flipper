@@ -29,7 +29,13 @@ use std::{
 use tokio::sync::{mpsc, oneshot, watch};
 use uuid::Uuid;
 
+#[cfg(all(feature = "tray", target_os = "macos"))]
+pub mod about;
+#[cfg(all(test, feature = "tray", target_os = "macos"))]
+mod changelog;
 pub mod i18n;
+#[cfg(all(feature = "tray", target_os = "macos"))]
+pub mod notes;
 pub mod service;
 
 /// Product name shown to people (tray, logs, release titles).
