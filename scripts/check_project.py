@@ -16,6 +16,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP_NAME = "Flipper MCP"
 APP_ID = "com.devsolux.flipper"
+CHANGELOG_INTRODUCTION = """\
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"""
 # Generated or third-party trees (virtualenv, build output, caches) are not project files.
 SKIP_DIRS = {
     ".git",
@@ -334,7 +342,11 @@ class ProjectChecks(unittest.TestCase):
         )
         self.assertEqual(workflow.count("            features: tray"), 2)
         # Release notes come from the version's changelog section.
-        self.assertRegex(read("CHANGELOG.md"), rf"(?m)^## {re.escape(VERSION)}( |$)")
+        changelog = read("CHANGELOG.md")
+        self.assertTrue(changelog.startswith(CHANGELOG_INTRODUCTION))
+        self.assertRegex(changelog, rf"(?m)^## \[{re.escape(VERSION)}\]( - |$)")
+        for heading in re.findall(r"(?m)^## .*", changelog):
+            self.assertRegex(heading, r"^## \[(Unreleased\]|\d+\.\d+\.\d+\]( - \d{4}-\d\d-\d\d)?)$")
         self.assertIn('/changelog.sh" "$VERSION"', read("scripts/release/notes.sh"))
 
     def test_14_license_notices_ship_with_every_component(self) -> None:

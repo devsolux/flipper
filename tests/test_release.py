@@ -319,7 +319,7 @@ class Prepare(ReleaseTest):
 
         self.git(copy, "checkout", "--quiet", "-b", "side")
         changelog = copy / "CHANGELOG.md"
-        changelog.write_text(changelog.read_text().replace(f"## {VERSION}", "## 0.0.1"))
+        changelog.write_text(changelog.read_text().replace(f"## [{VERSION}]", "## [0.0.1]"))
         side = self.commit(copy, "Side")
         self.stops(preflight(GITHUB_SHA=side), "The commit is not on main")
         self.stops(preflight(), f"no section for {VERSION}")
@@ -650,7 +650,7 @@ class Publish(ReleaseTest):
                     self.assertIn(f"/{TAG}/{name})", result.stdout)
             self.assertIn("SoluxHub", result.stdout)
             self.assertIn(f"release.yml@refs/tags/{TAG}'", result.stdout)
-        self.stops(self.script("notes.sh", VERSION=NEXT, MACOS_SIGNING="adhoc"), "no '## 8.0.0'")
+        self.stops(self.script("notes.sh", VERSION=NEXT, MACOS_SIGNING="adhoc"), "no '## [8.0.0]'")
 
 
 class Gate(ReleaseTest):

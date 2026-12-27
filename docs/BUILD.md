@@ -108,7 +108,7 @@ SoluxHub is not available to the public yet. Until then, everyone else downloads
 
 ### Make a release
 
-1. Set the version with `scripts/release/version.py set X.Y.Z`, write the section `## X.Y.Z — YYYY-MM-DD` with the day of the release in `CHANGELOG.md` and commit both to `main`. The commit message contains no `[skip ci]` or similar mark, otherwise GitHub ignores the tag too.
+1. Set the version with `scripts/release/version.py set X.Y.Z`, write the section `## [X.Y.Z] - YYYY-MM-DD` with the day of the release in `CHANGELOG.md` and commit both to `main`. The commit message contains no `[skip ci]` or similar mark, otherwise GitHub ignores the tag too.
 2. Run `make release-check`. If it fails, fix the cause, commit and start again.
 3. Run `make release-tag`. It refuses when files are uncommitted, when the last check did not pass for exactly this commit, or when the tag exists.
 4. Push the branch, then only this tag: `git push origin main`, then `git push origin vX.Y.Z`. Never use `git push --tags`.
