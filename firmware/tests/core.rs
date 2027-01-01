@@ -22,7 +22,9 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
+        mpsc,
     },
+    thread,
     time::Duration,
 };
 
@@ -464,19 +466,62 @@ fn log_buffer_is_unicode_safe_and_bounded() {
     }
     assert_eq!(log.snapshot().len(), 20);
 }
+/// An operation that lasts until the test ends it.
+struct SlowFlipper {
+    calls: Arc<AtomicUsize>,
+    started: mpsc::Sender<()>,
+    finish: Mutex<mpsc::Receiver<()>>,
+}
+impl FlipperProtocol for SlowFlipper {
+    fn execute_command(&mut self, _: &str) -> Result<String> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.started.send(())?;
+        self.finish.get_mut().unwrap().recv()?;
+        Ok("done".into())
+    }
+    fn write_file(&mut self, _: &str, _: &str) -> Result<()> {
+        unreachable!("no test writes a file")
+    }
+}
 #[test]
-fn busy_adapter_is_not_queued() {
-    let count = Arc::new(AtomicUsize::new(0));
+fn a_second_operation_is_refused_and_never_queued() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let (started, has_started) = mpsc::channel();
+    let (end, finish) = mpsc::channel();
+    let protocol = Arc::new(Mutex::new(SlowFlipper {
+        calls: calls.clone(),
+        started,
+        finish: Mutex::new(finish),
+    }));
+    let registry = ModuleRegistry::new(protocol, ToolPolicy::default()).unwrap();
+    let call = || registry.call_tool("system_device_info", &json!({}));
+    thread::scope(|scope| {
+        let first = scope.spawn(call);
+        has_started.recv().unwrap();
+        let second = call();
+        assert!(second.is_error && second.content[0].text.starts_with("DEVICE_BUSY"));
+        end.send(()).unwrap();
+        assert!(!first.join().unwrap().is_error);
+    });
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+#[test]
+fn status_traffic_of_the_board_does_not_look_like_an_operation() {
+    let calls = Arc::new(AtomicUsize::new(0));
     let protocol: Arc<Mutex<dyn FlipperProtocol>> =
-        Arc::new(Mutex::new(MockFlipper(count.clone())));
+        Arc::new(Mutex::new(MockFlipper(calls.clone())));
     let registry = ModuleRegistry::new(protocol.clone(), ToolPolicy::default()).unwrap();
-    let _lock = protocol.lock().unwrap();
-    assert!(
-        registry
-            .call_tool("system_device_info", &json!({}))
-            .is_error
-    );
-    assert_eq!(count.load(Ordering::SeqCst), 0);
+    // The main loop holds the adapter for moments: to read the companion's commands, every 250 ms,
+    // and to send status and logs.
+    let status = protocol.lock().unwrap();
+    let result = thread::scope(|scope| {
+        let call = scope.spawn(|| registry.call_tool("system_device_info", &json!({})));
+        thread::sleep(Duration::from_millis(50));
+        drop(status);
+        call.join().unwrap()
+    });
+    assert!(!result.is_error, "{}", result.content[0].text);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 struct MockLines {
     lines: VecDeque<String>,

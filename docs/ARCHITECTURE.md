@@ -26,7 +26,7 @@ Native UART pins are TX43/RX44 on the ESP32-S2, with USB CDC used for logs rathe
 
 ## Concurrency and state
 
-The Flipper registry uses a nonblocking mutex acquisition. An overlapping operation returns `DEVICE_BUSY`; it is not queued and replayed later. The optional Marauder adapter owns a different mutex because it owns a different physical UART. No stage adds another reasoning layer.
+The Flipper registry admits one operation at a time. An overlapping operation returns `DEVICE_BUSY`; it is not queued and replayed later. An admitted operation waits only while the board exchanges commands, status or logs with the companion over the same UART. The optional Marauder adapter owns a different mutex because it owns a different physical UART. No stage adds another reasoning layer.
 
 Each Flipper command uses a monotonic positive transaction ID. Only the matching reply can complete it. Partial lines survive read timeouts; oversized/NUL/malformed lines are dropped or cause a fail-closed error. A physical timeout or framing uncertainty quarantines that adapter until restart. A native `CLI_ERR` is an explicit failure and does not itself imply loss of framing synchronization.
 

@@ -11,6 +11,9 @@ pub struct ModuleRegistry {
     definitions: Vec<ToolDefinition>,
     policy: ToolPolicy,
     protocol: Arc<Mutex<dyn FlipperProtocol>>,
+    /// Held by the one running operation. The adapter's own lock cannot tell: the board's main loop
+    /// also takes it, for moments, to exchange commands, status and logs with the companion.
+    operation: Mutex<()>,
 }
 impl ModuleRegistry {
     pub fn new(protocol: Arc<Mutex<dyn FlipperProtocol>>, policy: ToolPolicy) -> Result<Self> {
@@ -28,6 +31,7 @@ impl ModuleRegistry {
             definitions,
             policy,
             protocol,
+            operation: Mutex::new(()),
         })
     }
     pub fn list_all_tools(&self) -> Vec<ToolDefinition> {
@@ -58,13 +62,11 @@ impl ModuleRegistry {
             return ToolResult::error(error.to_string());
         }
         // Never queue a second operation behind a long-running device action.
-        let mut protocol = match self.protocol.try_lock() {
-            Ok(protocol) => protocol,
-            Err(_) => {
-                return ToolResult::error(
-                    "DEVICE_BUSY: another operation is in progress or the adapter is unavailable",
-                );
-            }
+        let Ok(_operation) = self.operation.try_lock() else {
+            return ToolResult::error("DEVICE_BUSY: another operation is in progress");
+        };
+        let Ok(mut protocol) = self.protocol.lock() else {
+            return ToolResult::error("The adapter is unavailable");
         };
         for module in &self.modules {
             if module.tools().iter().any(|t| t.name == name) {
