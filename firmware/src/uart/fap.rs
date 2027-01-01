@@ -24,14 +24,14 @@ impl FapProtocol {
         }
     }
     fn push(&self, line: &str) {
-        if line.len() <= MAX_LINE_BYTES && !line.contains(['\r', '\n']) {
-            if self
+        if line.len() <= MAX_LINE_BYTES
+            && !line.contains(['\r', '\n'])
+            && self
                 .transport
                 .write_raw(format!("{line}\n").as_bytes())
                 .is_err()
-            {
-                log::warn!("UART status delivery failed");
-            }
+        {
+            log::warn!("UART status delivery failed");
         }
     }
     pub fn push_status(&self, pairs: &str) {
@@ -54,7 +54,7 @@ impl FapProtocol {
         self.push("PONG|1.0.0");
     }
     pub fn poll_messages(&mut self) -> Vec<FapMessage> {
-        let mut lines: Vec<_> = self.pending.drain(..).collect();
+        let mut lines = std::mem::take(&mut self.pending);
         for _ in 0..16 {
             match self.transport.read_line(10) {
                 Ok(Some(line)) => lines.push(line),

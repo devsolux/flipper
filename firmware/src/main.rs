@@ -52,10 +52,10 @@ fn main() -> Result<()> {
     )?;
     // Never transmit while the Flipper expansion protocol owns the UART.
     loop {
-        if let Ok(Some(line)) = uart.read_line(1000) {
-            if line == "PING|1.0.0" {
-                break;
-            }
+        if let Ok(Some(line)) = uart.read_line(1000)
+            && line == "PING|1.0.0"
+        {
+            break;
         }
     }
     let fap = Arc::new(Mutex::new(FapProtocol::new(uart)));
@@ -218,7 +218,7 @@ fn main() -> Result<()> {
         ticks = ticks.wrapping_add(1);
         // The driver does not reconnect by itself after losing the access point. This only
         // starts an attempt; the next check sees the result.
-        if ticks % 60 == 0 {
+        if ticks.is_multiple_of(60) {
             let up = wifi.is_connected().unwrap_or(false);
             if !up {
                 let _ = wifi.wifi_mut().connect();
@@ -232,7 +232,7 @@ fn main() -> Result<()> {
                 });
             }
         }
-        if ticks % 20 == 0 {
+        if ticks.is_multiple_of(20) {
             let ip = wifi
                 .wifi()
                 .sta_netif()
