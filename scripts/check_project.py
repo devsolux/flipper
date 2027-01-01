@@ -457,6 +457,8 @@ class ProjectChecks(unittest.TestCase):
         client = read("firmware/src/tunnel/client.rs")
         self.assertIn("fn __wrap_esp_transport_connect(", client)
         self.assertRegex(client, r"refuse_redirect\(unsafe \{ __real_esp_transport_connect\(")
+        # The transport logs the upgrade request, with the token, when it cannot send it.
+        self.assertIn('esp_log_level_set(c"transport_ws"', client)
 
 
 if __name__ == "__main__":

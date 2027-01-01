@@ -368,7 +368,7 @@ The Mac menu got **About Flipper MCP**, and `CHANGELOG.md` uses the headings of 
 
 ## Move to ESP-IDF 5.5 — 2027-01-01
 
-ESP-IDF went from v5.3.6 to v5.5.7, because the support for 5.3 ends in January 2027; 5.5 is supported until January 2028. In this series the board could have been reached over IPv6, and the WebSocket component follows redirects with the bearer token. Both are blocked, see `docs/BUILD.md`.
+ESP-IDF went from v5.3.6 to v5.5.7, because the support for 5.3 ends in January 2027; 5.5 is supported until January 2028. In this series the board could have been reached over IPv6, and the WebSocket component follows redirects with the bearer token. Both are blocked, see `docs/BUILD.md`. A third fault is older: ESP-IDF's WebSocket transport logged the whole upgrade request, with the token, when it could not send it. Its messages are now off.
 
 | Check (macOS 27.3, Apple silicon, Rust 1.101.0) | Outcome |
 |---|---|
@@ -382,4 +382,4 @@ ESP-IDF went from v5.3.6 to v5.5.7, because the support for 5.3 ends in January 
 
 The first build stopped in a folder under `/private/tmp`, because ESP-IDF compares two spellings of that path; in the repository it passes.
 
-**Not run:** anything on a board, as the owner decided: start, WiFi, mDNS, and a relay that answers with a redirect.
+**Not run:** anything on a board, as the owner decided: start, WiFi, mDNS, a relay that answers with a redirect, and the log when the upgrade request cannot be sent.

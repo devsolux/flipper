@@ -61,6 +61,9 @@ pub fn start_tunnel(
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
         "Invalid device name"
     );
+    // When it cannot send the upgrade request, this transport logs all of it, with the token.
+    // SAFETY: the tag is a static C string.
+    unsafe { sys::esp_log_level_set(c"transport_ws".as_ptr(), sys::esp_log_level_t_ESP_LOG_NONE) };
     thread::Builder::new()
         .name("mcp-relay".into())
         .stack_size(12 * 1024)

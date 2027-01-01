@@ -31,7 +31,7 @@ File writes are bounded and checked, but not a crash-atomic filesystem transacti
 
 The upstream ESP WebSocket client's destructor logs shutdown failures instead of panicking (`esp-idf-svc` 0.54.3), and `esp_websocket_client` 1.9.0 waits for its task before freeing the client; disconnect handling still needs a fault-injection test on a board.
 
-`esp_websocket_client` 1.9.0 follows HTTP redirects during the upgrade and would resend the bearer token to the address in the answer. The firmware puts its own function in front of the one that the component connects with, so that a redirect is a failed connection; see [`docs/BUILD.md`](docs/BUILD.md#toolchain-requirements). The board speaks only IPv4. Both were checked in the sources and in the compiled firmware, not on a board. The wrapper's fragmented-frame behavior also requires real-server interoperability testing. No release-readiness claim is made until those gates pass.
+`esp_websocket_client` 1.9.0 follows HTTP redirects during the upgrade and would resend the bearer token to the address in the answer. The firmware puts its own function in front of the one that the component connects with, so that a redirect is a failed connection; see [`docs/BUILD.md`](docs/BUILD.md#toolchain-requirements). The board speaks only IPv4. Messages of ESP-IDF's WebSocket transport are switched off, because it logs the whole upgrade request, with the token, when it cannot send it. These three were checked in the sources and in the compiled firmware, not on a board. The wrapper's fragmented-frame behavior also requires real-server interoperability testing. No release-readiness claim is made until those gates pass.
 
 ## Reporting
 
