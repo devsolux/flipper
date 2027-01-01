@@ -47,7 +47,7 @@ pub fn start_http_server(server: Arc<McpServer>, token: String) -> Result<EspHtt
     security::validate_token(&token)?;
     let configuration = Configuration {
         http_port: 8080,
-        stack_size: 10240,
+        stack_size: 12 * 1024, // See `MAX_NESTING` in `jsonrpc.rs` before making it smaller.
         max_uri_handlers: 4,
         ..Default::default()
     };
@@ -88,14 +88,10 @@ pub fn start_http_server(server: Arc<McpServer>, token: String) -> Result<EspHtt
             }
             body.extend_from_slice(&chunk[..count]);
         }
-        let body = match std::str::from_utf8(&body) {
-            Ok(body) => body,
-            Err(_) => {
-                request.into_response(400, Some("Invalid UTF-8"), JSON_HEADERS)?;
-                return Ok(());
-            }
-        };
-        let parsed = match jsonrpc::parse_request(body) {
+        let parsed = std::str::from_utf8(&body)
+            .map_err(|_| RpcError::new(None, jsonrpc::PARSE_ERROR, "Invalid UTF-8"))
+            .and_then(jsonrpc::parse_request);
+        let parsed = match parsed {
             Ok(parsed) => parsed,
             Err(error) => {
                 return reject(request, &error);

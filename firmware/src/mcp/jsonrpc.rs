@@ -62,6 +62,30 @@ impl RpcError {
     }
 }
 
+/// MCP's own fields need seven levels. The parser calls itself for each one, which takes 512 bytes of
+/// the stack on the board: 12 levels leave a quarter of the 12 KiB that its tasks have.
+const MAX_NESTING: usize = 12;
+
+/// Counts levels without calling itself. At the first invalid character the count can become wrong,
+/// but there the parser stops as well.
+fn nested_too_deeply(body: &str) -> bool {
+    let (mut depth, mut in_text, mut escaped) = (0usize, false, false);
+    for byte in body.bytes() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if in_text => escaped = true,
+            b'"' => in_text = !in_text,
+            b'[' | b'{' if !in_text => depth += 1,
+            b']' | b'}' if !in_text => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth > MAX_NESTING {
+            return true;
+        }
+    }
+    false
+}
+
 /// MCP requests have a non-null string/integer ID; only an absent ID is a notification.
 pub fn parse_request(body: &str) -> Result<JsonRpcRequest, RpcError> {
     fn reject(id: Option<&Value>) -> RpcError {
@@ -69,6 +93,10 @@ pub fn parse_request(body: &str) -> Result<JsonRpcRequest, RpcError> {
     }
     if body.len() > crate::MAX_REQUEST_BYTES {
         return Err(reject(None));
+    }
+    if nested_too_deeply(body) {
+        let message = format!("JSON is nested deeper than {MAX_NESTING} levels");
+        return Err(RpcError::new(None, PARSE_ERROR, message));
     }
     let value: Value =
         serde_json::from_str(body).map_err(|_| RpcError::new(None, PARSE_ERROR, "Invalid JSON"))?;

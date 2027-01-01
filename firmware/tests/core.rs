@@ -388,6 +388,26 @@ fn answers_leave_in_few_chunks() {
     }
 }
 #[test]
+fn deep_nesting_is_refused_before_the_parser_recurses() {
+    let request = |open: &str, close: &str, depth: usize| {
+        let (open, close) = (open.repeat(depth), close.repeat(depth));
+        format!(r#"{{"jsonrpc":"2.0","id":1,"method":"x","params":{{"a":{open}1{close}}}}}"#)
+    };
+    // The request and its parameters are the first two levels.
+    for (open, close) in [("[", "]"), (r#"{"a":"#, "}")] {
+        assert!(parse_request(&request(open, close, 10)).is_ok());
+        for depth in [11, 100, 2000] {
+            let error = parse_request(&request(open, close, depth)).unwrap_err();
+            assert_eq!(error.code, -32700);
+            assert!(error.message.contains("nested"), "{}", error.message);
+        }
+    }
+    // Brackets in texts are no nesting, also behind escaped quotes and backslashes.
+    let text = format!(r#""\"{}\\""#, "[{".repeat(50));
+    let request = request("", "", 0).replace(":1}", &format!(":{text}}}"));
+    assert!(parse_request(&request).is_ok(), "{request}");
+}
+#[test]
 fn validation_rejects_injection_and_wrong_types_before_uart() {
     let definitions: Vec<_> = builtin::register_all()
         .iter()

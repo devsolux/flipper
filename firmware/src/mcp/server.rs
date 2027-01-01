@@ -172,7 +172,8 @@ impl McpServer {
                 description: "Read firmware identity and maintenance-protocol capabilities from a separately wired Marauder MCU; not a complete radio feature inventory".into(),
                 input_schema: json!({"type":"object", "properties":{}, "required":[], "additionalProperties":false}) });
         }
-        tools.sort_by(|left, right| left.name.cmp(&right.name));
+        // Names are unique, and a stable sort takes 4 KiB of the stack.
+        tools.sort_unstable_by(|left, right| left.name.cmp(&right.name));
         tools
     }
     pub fn list_tool_names(&self) -> Vec<String> {

@@ -1,6 +1,9 @@
 //! One authenticated, outbound WSS connection. No inbound remote shell.
 use crate::{
-    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, mcp::McpServer, retry::Backoff, security::validate_token,
+    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES,
+    mcp::{McpServer, jsonrpc::parse_request},
+    retry::Backoff,
+    security::validate_token,
 };
 use anyhow::{Result, ensure};
 use esp_idf_svc::ws::client::{EspWebSocketClient, EspWebSocketClientConfig, WebSocketEventType};
@@ -78,13 +81,13 @@ fn run_session(
                         callback_connected.store(true, Ordering::Release)
                     }
                     WebSocketEventType::Text(message) => {
-                        // Accept only a complete bounded JSON request delivered in one event.
-                        // Chunks are never reassembled: a chunk of a larger or peer-fragmented
-                        // message, invalid UTF-8 or malformed input closes this session.
+                        // Accept only a complete bounded text delivered in one event. Chunks are
+                        // never reassembled: a chunk of a larger or peer-fragmented message or
+                        // invalid UTF-8 closes this session. The JSON is checked below, because
+                        // the task that calls this has a stack of only 4 KiB.
                         let accepted = match message.complete_str() {
                             Some(Ok(text)) => {
                                 text.len() <= MAX_REQUEST_BYTES
-                                    && crate::mcp::jsonrpc::parse_request(text).is_ok()
                                     && tx.try_send(text.to_string()).is_ok()
                             }
                             _ => false,
@@ -115,6 +118,8 @@ fn run_session(
     while !failed.load(Ordering::Acquire) {
         match rx.recv_timeout(Duration::from_millis(200)) {
             Ok(body) => {
+                // The relay forwards only requests that passed the same check.
+                ensure!(parse_request(&body).is_ok(), "malformed request");
                 let mut response = Vec::new();
                 if server.handle_request_streaming(&body, &mut response)? {
                     ensure!(
