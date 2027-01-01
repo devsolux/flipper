@@ -527,9 +527,13 @@ static bool cmd_ble(FlipperMcpApp* app, const char* subcmd, char* result, size_t
             if(interval > 10240) interval = 10240;
         }
         if((p = strstr(args_str, "--mac ")) != NULL) {
-            char mac_hex[13] = {0};
-            sscanf(p + 6, "%12s", mac_hex);
-            if(hex_to_bytes(mac_hex, mac, 6) == 6) custom_mac = true;
+            char mac_hex[14] = {0};
+            sscanf(p + 6, "%13s", mac_hex);
+            custom_mac = wire_parse_address(mac_hex, mac);
+            if(!custom_mac) {
+                snprintf(result, result_size, "Invalid Bluetooth address");
+                return false;
+            }
         }
 
         if(furi_hal_bt_extra_beacon_is_active()) {
@@ -565,7 +569,7 @@ static bool cmd_ble(FlipperMcpApp* app, const char* subcmd, char* result, size_t
             "mac: %02X:%02X:%02X:%02X:%02X:%02X",
             data_len,
             interval,
-            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+            mac[5], mac[4], mac[3], mac[2], mac[1], mac[0]);
         return true;
 
     /* ---- ble beacon_stop ---- */

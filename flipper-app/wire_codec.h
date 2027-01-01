@@ -92,6 +92,16 @@ static inline bool wire_parse_key(const char* text, uint8_t key[8], uint32_t* bi
     for(size_t i = 0; i < 8; i++) key[i] = (uint8_t)(value >> (56 - 8 * i));
     *bits = (uint32_t)(digits * 4); return true;
 }
+/* Twelve hex digits of a Bluetooth address as people write it. The radio wants the last byte first. */
+static inline bool wire_parse_address(const char* text, uint8_t address[6]) {
+    if(strlen(text) != 12) return false;
+    for(size_t i = 0; i < 6; i++) {
+        int high = wire_hex(text[2 * i]), low = wire_hex(text[2 * i + 1]);
+        if(high < 0 || low < 0) return false;
+        address[5 - i] = (uint8_t)((high << 4) | low);
+    }
+    return true;
+}
 /* "<hz> <duty> <us> <us> ...". Not sscanf: the firmware's newlib-nano has no %f support. */
 static inline bool wire_parse_ir_raw(const char* text, uint32_t* frequency, float* duty,
                                      uint32_t* timings, size_t capacity, size_t* count) {

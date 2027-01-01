@@ -48,6 +48,12 @@ int main(void) {
     CHECK(wire_parse_key("FEDCBA9876543210", key, &bits) && bits == 64 && key[0] == 0xFE && key[7] == 0x10);
     const char* bad_keys[] = {"", "0x1", "12G4", "1 2", "11112222333344445"};
     for(size_t i=0; i<sizeof(bad_keys)/sizeof(bad_keys[0]); i++) CHECK(!wire_parse_key(bad_keys[i], key, &bits));
+    /* The radio sends an address from its last byte to its first. */
+    uint8_t address[6];
+    const uint8_t reversed[6] = {0xFF, 0xEE, 0xdd, 0xCC, 0xbb, 0xAA};
+    CHECK(wire_parse_address("AAbbCCddEEFF", address) && memcmp(address, reversed, 6) == 0);
+    const char* bad_addresses[] = {"", "AABBCCDDEEF", "AABBCCDDEEFF0", "AABBCCDDEEFG", "AA:BB:CC:DD:"};
+    for(size_t i=0; i<sizeof(bad_addresses)/sizeof(bad_addresses[0]); i++) CHECK(!wire_parse_address(bad_addresses[i], address));
     uint32_t hz = 0, timings[4]; float duty = 0; size_t count = 0;
     CHECK(wire_parse_ir_raw("38000 0.33 9000 4500 560", &hz, &duty, timings, 4, &count));
     CHECK(hz == 38000 && duty > 0.329f && duty < 0.331f && count == 3);

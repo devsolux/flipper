@@ -383,6 +383,8 @@ class ProjectChecks(unittest.TestCase):
         self.assertNotRegex(source, r"scanf\([^;]*%[0-9.]*[aefg]")
         # Keyboard modifiers belong in the report's modifier byte, not among the key codes.
         self.assertNotRegex(source, r"HID_KEYBOARD_[LR]_(CTRL|SHIFT|ALT|GUI)")
+        # An address goes to the radio from its last byte to its first.
+        self.assertIn("wire_parse_address(", source)
 
     def test_16_mcp_version_and_header_checks(self) -> None:
         match = re.search(r'PROTOCOL_VERSION: &str = "([0-9-]+)"', read("firmware/src/lib.rs"))
