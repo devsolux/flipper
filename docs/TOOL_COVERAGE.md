@@ -15,14 +15,14 @@ Nine retained Flipper tools are default-enabled; 25 require explicit local opt-i
 
 | Source tool | Module | 1.0.0 status | Default | Notes |
 |---|---|---|---|---|
-| `ble_beacon` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_beacon_stop` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_hid_mouse` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_hid_press` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_hid_start` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_hid_stop` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_hid_type` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ble_info` | ble | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
+| `ble_beacon` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_beacon_stop` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_hid_mouse` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_hid_press` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_hid_start` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_hid_stop` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_hid_type` | ble | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ble_info` | ble | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
 | `c2_configure` | c2 | Removed | Unavailable | RF command-and-control surface removed. |
 | `c2_ping` | c2 | Removed | Unavailable | RF command-and-control surface removed. |
 | `c2_recv` | c2 | Removed | Unavailable | RF command-and-control surface removed. |
@@ -31,37 +31,37 @@ Nine retained Flipper tools are default-enabled; 25 require explicit local opt-i
 | `change_temperature` | building_mgmt | Removed | Unavailable | Misleading building-management wrapper over RF C2 removed. |
 | `check_air_quality` | building_mgmt | Removed | Unavailable | Misleading building-management wrapper over RF C2 removed. |
 | `execute_command` | administration | Removed | Unavailable | Unrestricted remote command passthrough removed. |
-| `gpio_mode` | gpio | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `gpio_read` | gpio | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `gpio_set` | gpio | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
+| `gpio_mode` | gpio | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `gpio_read` | gpio | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `gpio_set` | gpio | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
 | `hvac_zone_status` | building_mgmt | Removed | Unavailable | Misleading building-management wrapper over RF C2 removed. |
-| `ibutton_emulate` | ibutton | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ibutton_read` | ibutton | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ibutton_read_and_save` | ibutton | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ir_tx` | infrared | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `ir_tx_raw` | infrared | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `nfc_detect` | nfc | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `nfc_emulate` | nfc | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
+| `ibutton_emulate` | ibutton | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ibutton_read` | ibutton | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ibutton_read_and_save` | ibutton | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ir_tx` | infrared | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `ir_tx_raw` | infrared | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `nfc_detect` | nfc | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `nfc_emulate` | nfc | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
 | `read_occupancy_sensor` | building_mgmt | Removed | Unavailable | Misleading building-management wrapper over RF C2 removed. |
 | `register_c_tool` | administration | Removed | Unavailable | Pseudo-C/dynamic executable registration removed. |
-| `rfid_emulate` | rfid | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `rfid_read` | rfid | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `rfid_read_and_save` | rfid | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `storage_list` | storage | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `storage_read` | storage | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `storage_remove` | storage | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `storage_stat` | storage | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `storage_write` | storage | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `subghz_rx` | subghz | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `subghz_tx` | subghz | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
+| `rfid_emulate` | rfid | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `rfid_read` | rfid | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `rfid_read_and_save` | rfid | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `storage_list` | storage | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `storage_read` | storage | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `storage_remove` | storage | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `storage_stat` | storage | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `storage_write` | storage | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `subghz_rx` | subghz | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `subghz_tx` | subghz | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
 | `subghz_tx_from_file` | subghz | Unimplemented; not advertised | Unavailable | Original file worker did not start asynchronous radio TX; do not advertise false success. |
-| `system_device_info` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `system_free` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `system_power_info` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
-| `system_power_off` | system | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
-| `system_power_reboot` | system | Source implementation retained | Opt-in only | Native SDK behavior still requires build and hardware validation. |
+| `system_device_info` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `system_free` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `system_power_info` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
+| `system_power_off` | system | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
+| `system_power_reboot` | system | Source implementation retained | Opt-in only | Native SDK behavior still requires hardware validation. |
 | `system_ps` | system | Removed | Unavailable | Native handler returned memory data, not a process listing. |
-| `system_uptime` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires build and hardware validation. |
+| `system_uptime` | system | Source implementation retained | Read-only enabled | Native SDK behavior still requires hardware validation. |
 
 ## Marauder: all 62 inventoried CLI commands
 

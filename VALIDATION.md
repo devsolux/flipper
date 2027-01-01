@@ -169,8 +169,7 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 
 ## Release blockers
 
-- Review the generated `Cargo.lock` and `uv.lock`; generate and review the ESP managed-component lock file on the first ESP build; pin and record toolchain/SDK versions. Build the firmware with the `esp` 1.100 toolchain against esp-idf-svc 0.54 and decide whether to move off the deprecated ESP-IDF v5.2.5.
-- Run all host Rust tests and Clippy; format/review with rustfmt; compile the relay, both firmware feature variants, and the companion against a selected SDK.
+- Move to a supported ESP-IDF series: support for 5.3 ends in January 2027, and `docs/BUILD.md` names what has to be solved for 5.4 and later. The builds themselves pass, see the section of 2027-01-01.
 - Exercise the hardware matrix and failure cases in `docs/BUILD.md`, including actual API/export compatibility, power/memory/stack/flash-partition use, GPIO invariance, file semantics, BLE/native radio lifecycle, TLS validation, WebSocket fragmentation/reconnection/destructor failure, local stop and cable/board/companion loss.
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**
 
@@ -337,3 +336,32 @@ The Mac menu got **About Flipper MCP**, and `CHANGELOG.md` uses the headings of 
 | `cargo audit` | **PASS**: no known vulnerability, the same four "unmaintained" notes. New crates: pulldown-cmark 0.13.6 and unicase 2.10.0, used only while building and testing |
 
 **Not run:** a click with a real mouse and VoiceOver; a second display and a changed resolution, for which the test only passes another area to the window; larger system text; the Intel app; macOS versions before 27; the Linux tray, which has no About item and was not compiled; a review of the translations by native speakers.
+
+## Update, first device builds and bug hunt — 2027-01-01
+
+`cargo update` moved 33 crates, including esp-idf-svc 0.54.2 → 0.54.3, esp-idf-hal 0.48.0 → 0.48.1, tokio 1.55.0 → 1.55.1 and flate2 1.1.11 → 1.2.0. ESP-IDF went from v5.2.5 to v5.3.6, because esp-idf-hal 0.48 does not compile with the later releases of the 5.2 series. `generic-array` 0.14.7 and `matchit` 0.8.4 are held back by their dependents. Then the project was cleaned with `make clean-all` and set up again with `make setup`. The firmware and the companion were built for the first time, in a folder outside the repository, and this showed most of the faults below.
+
+| Fault, now fixed | Evidence |
+|---|---|
+| The companion did not compile with a real SDK | Compiler errors with SDK 1.5.1 |
+| Long configuration lines lost bytes on the way to the board: its UART driver and hardware hold about 500 bytes and the main loop reads every 250 ms | Sources of the driver; not provoked on a board. The companion's encoder makes 658 bytes of a configuration with a relay and all 34 tools |
+| `DEVICE_BUSY` although nothing was running | New test, fails with the old code |
+| Deeply nested JSON could overflow the stacks of the board: 512 bytes for each object, and the parser allows 128 levels | Frame sizes in the real firmware; calculated, not provoked on a board |
+| Every token of a JSON answer became an HTTP chunk of its own: 727 for the list of nine tools, now 3 | New test, fails with the old code |
+| `nfc_emulate` crashed the Flipper with tags it cannot emulate | Sources of firmware 1.5.1, compared with its table of listeners |
+| `subghz_rx` crashed the Flipper when a CAME Atomo or Alutech AT-4N remote was received | The firmware's own two functions, run on the host |
+| `ble_beacon` sent a given address backwards | Sources of the firmware's beacon app; native test of the parser |
+| The board answered invalid UTF-8 without a JSON error | Comparison with `docs/PROTOCOL.md` and the relay |
+
+| Check (macOS 27.3, Apple silicon, Rust 1.101.0) | Outcome |
+|---|---|
+| `./scripts/test.sh` | **PASS**: 17/17 structural checks; 7,270 codec assertions; 25 firmware tests; 27 relay tests, 36 and 13 with `tray`; Clippy clean |
+| `./scripts/build.sh` and `./scripts/build.sh --marauder` with `esp` 1.100, ESP-IDF v5.3.6 | **PASS** without a warning; images of 1.46 MB. Clippy for the device code is clean too |
+| `components_esp32s2.lock` of this build | Reviewed: `mdns` 1.16.1 and `esp_websocket_client` 1.9.0 with the hashes of Espressif's registry |
+| Companion with `ufbt` 0.2.6 and SDK 1.5.1 (f7, API 88.2) | **PASS** |
+| Stacks, added up from the frames in the firmware | 12 levels of JSON need about 9 KB of the 12 KB of the HTTP task |
+| The built relay against 15 valid and hostile requests over HTTP | **PASS**: every answer as documented, no token in the log, clean stop |
+| `make fmt-check`, `make py-lint`, `make shell-lint`, `./scripts/build-relay.sh` | **PASS** |
+| `cargo audit` | **PASS**: no known vulnerability, the same four "unmaintained" notes |
+
+**Not run:** anything on a board, a Flipper or with radio, so the tests on hardware in `docs/BUILD.md` are all open; the Linux and Intel builds; the release workflow.

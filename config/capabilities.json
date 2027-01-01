@@ -21,7 +21,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_beacon_stop",
@@ -29,7 +29,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_hid_mouse",
@@ -37,7 +37,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_hid_press",
@@ -45,7 +45,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_hid_start",
@@ -53,7 +53,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_hid_stop",
@@ -61,7 +61,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_hid_type",
@@ -69,7 +69,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ble_info",
@@ -77,7 +77,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "c2_configure",
@@ -149,7 +149,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "gpio_read",
@@ -157,7 +157,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "gpio_set",
@@ -165,7 +165,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "hvac_zone_status",
@@ -181,7 +181,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ibutton_read",
@@ -189,7 +189,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ibutton_read_and_save",
@@ -197,7 +197,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ir_tx",
@@ -205,7 +205,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "ir_tx_raw",
@@ -213,7 +213,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "nfc_detect",
@@ -221,7 +221,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "nfc_emulate",
@@ -229,7 +229,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "read_occupancy_sensor",
@@ -253,7 +253,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "rfid_read",
@@ -261,7 +261,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "rfid_read_and_save",
@@ -269,7 +269,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "storage_list",
@@ -277,7 +277,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "storage_read",
@@ -285,7 +285,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "storage_remove",
@@ -293,7 +293,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "storage_stat",
@@ -301,7 +301,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "storage_write",
@@ -309,7 +309,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "subghz_rx",
@@ -317,7 +317,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "subghz_tx",
@@ -325,7 +325,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "subghz_tx_from_file",
@@ -341,7 +341,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "system_free",
@@ -349,7 +349,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "system_power_info",
@@ -357,7 +357,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "system_power_off",
@@ -365,7 +365,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "system_power_reboot",
@@ -373,7 +373,7 @@
       "status": "implemented_source",
       "default_enabled": false,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     },
     {
       "name": "system_ps",
@@ -389,7 +389,7 @@
       "status": "implemented_source",
       "default_enabled": true,
       "hardware_verified": false,
-      "note": "Native SDK behavior still requires build and hardware validation."
+      "note": "Native SDK behavior still requires hardware validation."
     }
   ],
   "marauder": [
