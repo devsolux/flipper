@@ -42,6 +42,16 @@ pub fn allowed_origin(origin: Option<&str>) -> bool {
     origin.is_none()
 }
 
+/// Turns a redirect into a failed connection. `status` is what ESP-IDF's WebSocket transport
+/// returns: 0 when connected, negative for an error, or the HTTP status of a redirect.
+pub fn refuse_redirect(status: i32) -> i32 {
+    if (300..400).contains(&status) {
+        -1
+    } else {
+        status
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct ToolPolicy {
     allowed: BTreeSet<String>,

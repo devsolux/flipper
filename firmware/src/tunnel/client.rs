@@ -3,11 +3,15 @@ use crate::{
     MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES,
     mcp::{McpServer, jsonrpc::parse_request},
     retry::Backoff,
-    security::validate_token,
+    security::{refuse_redirect, validate_token},
 };
 use anyhow::{Result, ensure};
-use esp_idf_svc::ws::client::{EspWebSocketClient, EspWebSocketClientConfig, WebSocketEventType};
+use esp_idf_svc::{
+    sys,
+    ws::client::{EspWebSocketClient, EspWebSocketClientConfig, WebSocketEventType},
+};
 use std::{
+    ffi::{c_char, c_int},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -19,6 +23,28 @@ use std::{
 
 /// DNS, TCP, TLS and the upgrade each have their own shorter timeout; this bounds the total.
 const CONNECT_DEADLINE: Duration = Duration::from_secs(60);
+
+/// The WebSocket component follows redirects and has no setting against it: it would send the access
+/// token to any address that the answer names, also without TLS. The linker puts this function in
+/// the place of the one that the component connects with (`--wrap` in `build.rs`).
+#[unsafe(no_mangle)]
+unsafe extern "C" fn __wrap_esp_transport_connect(
+    transport: sys::esp_transport_handle_t,
+    host: *const c_char,
+    port: c_int,
+    timeout_ms: c_int,
+) -> c_int {
+    unsafe extern "C" {
+        fn __real_esp_transport_connect(
+            transport: sys::esp_transport_handle_t,
+            host: *const c_char,
+            port: c_int,
+            timeout_ms: c_int,
+        ) -> c_int;
+    }
+    // SAFETY: the caller's arguments go unchanged to the function that they are meant for.
+    refuse_redirect(unsafe { __real_esp_transport_connect(transport, host, port, timeout_ms) })
+}
 
 pub fn start_tunnel(
     url: String,
@@ -70,7 +96,7 @@ fn run_session(
         ping_interval_sec: Duration::from_secs(20),
         pingpong_timeout_sec: Duration::from_secs(10),
         // Never skip certificate or hostname validation.
-        crt_bundle_attach: Some(esp_idf_svc::sys::esp_crt_bundle_attach),
+        crt_bundle_attach: Some(sys::esp_crt_bundle_attach),
         ..Default::default()
     };
     let mut client =
@@ -109,7 +135,7 @@ fn run_session(
                 // component sends such lifecycle events (BEGIN) before the connection is up;
                 // they carry no data. Once connected, every error ends the session.
                 Err(error)
-                    if error.0.code() == esp_idf_svc::sys::ESP_ERR_INVALID_ARG
+                    if error.0.code() == sys::ESP_ERR_INVALID_ARG
                         && !callback_connected.load(Ordering::Acquire) => {}
                 Err(_) => callback_failed.store(true, Ordering::Release),
             }

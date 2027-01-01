@@ -4,14 +4,14 @@
 
 Host checks need Python **3.12+**, Bash, a C compiler with AddressSanitizer/UndefinedBehaviorSanitizer, Rust stable **1.100.1+** for the host library/relay tests, and `uv` for the Python lint tools (`pyproject.toml` dev group: ruff, mypy). The workspace uses edition 2024, `rust-version = "1.100"` and resolver 3, so dependencies resolve to the newest versions compatible with Rust 1.100. Dependency and runtime rules are in [the standards skill](../.agents/skills/dependency-and-runtime-standards/SKILL.md).
 
-ESP firmware uses the `esp` Xtensa Rust toolchain, `ldproxy`, the ESP-IDF system prerequisites and **ESP-IDF v5.3.6** selected in `firmware/.cargo/config.toml`. The firmware depends on `esp-idf-svc 0.54` (bringing `esp-idf-hal 0.48` and `esp-idf-sys 0.39`) and `embuild 0.33`. Both variants compile and link with these versions and the `esp` toolchain 1.100; nothing has run on a board yet.
+ESP firmware uses the `esp` Xtensa Rust toolchain, `ldproxy`, the ESP-IDF system prerequisites and **ESP-IDF v5.5.7** selected in `firmware/.cargo/config.toml`. The firmware depends on `esp-idf-svc 0.54` (bringing `esp-idf-hal 0.48` and `esp-idf-sys 0.39`) and `embuild 0.33`. Both variants compile and link with these versions and the `esp` toolchain 1.100; nothing has run on a board yet.
 
-The ESP-IDF version has limits on both sides:
+Espressif supports the 5.5 series until January 2028. Two things in it need care, and `scripts/check_project.py` keeps both in place:
 
-- `esp-idf-hal 0.48` does not compile with v5.2.6 to v5.2.8, and Espressif no longer supports the 5.2 series. Its support for 5.3 ends in January 2027.
-- From 5.4 on, the station interface also gets IPv6 autoconfiguration, which would likely expose the HTTP endpoint over IPv6. From 5.5.1 on, the WebSocket component follows redirects; see [`SECURITY.md`](../SECURITY.md#limits-that-remain). Solve both and test them on hardware before you move to a newer series.
+- **IPv6 is compiled out** (`CONFIG_LWIP_IPV6=n` in `firmware/sdkconfig.defaults`), so the HTTP server can never listen on a public IPv6 address. With IPv6, the firmware refuses to compile.
+- **Redirects of the relay are refused.** From ESP-IDF 5.5.1 on, the WebSocket component follows them and has no setting against it. The linker option `--wrap=esp_transport_connect` in `firmware/build.rs` puts a function of `firmware/src/tunnel/client.rs` in between, which turns a redirect into a failed connection. After an update of ESP-IDF or of the component, check in its source that it still connects with this function.
 
-After a change of the version, delete `target/` first, because CMake keeps the path of the old one. mDNS and WebSocket components are declared in Cargo managed-component metadata, and `components_esp32s2.lock` holds their exact versions and hashes; the virtual workspace explicitly selects `ESP_IDF_SYS_ROOT_CRATE=flipper-mcp`.
+After a change of the version, delete `target/` first, because CMake keeps the path of the old one. Build in a folder whose path has no symbolic link: under `/tmp` on macOS, for example, ESP-IDF stops with a missing `cflags` file ([espressif/esp-idf#18751](https://github.com/espressif/esp-idf/issues/18751)). mDNS and WebSocket components are declared in Cargo managed-component metadata, and `components_esp32s2.lock` holds their exact versions and hashes; the virtual workspace explicitly selects `ESP_IDF_SYS_ROOT_CRATE=flipper-mcp`.
 
 The companion needs the official Flipper firmware SDK and `ufbt`/FBT. This source compiles without warnings with `ufbt` 0.2.6 and the SDK of the firmware release **1.5.1** (target f7, API 88.2), which finds every function it calls. Record the SDK revision when you use another one, and run the hardware checks before distributing a `.fap`.
 
@@ -40,7 +40,7 @@ target/xtensa-esp32s2-espidf/release/flipper-mcp
 
 For the companion, from `flipper-app/` run the build command supported by the selected installed SDK (normally `ufbt`). Record the SDK revision and generated output. Its source version is 1.0.0; the Flipper FAP binary manifest stores major/minor version fields rather than a full three-part patch number.
 
-A successful ELF link does not prove it fits a flash partition. Inspect the actual partition table, generated flash images, firmware image size and runtime memory/stack usage. Do not compare the ELF file's total disk size to the flash capacity as a substitute. The image has about 1.46 MB. It fits the table that `espflash` writes for a board with 4 MB, where the app gets the rest of the flash, but not the 1 MB app partition of the `partition-table.bin` from the same build.
+A successful ELF link does not prove it fits a flash partition. Inspect the actual partition table, generated flash images, firmware image size and runtime memory/stack usage. Do not compare the ELF file's total disk size to the flash capacity as a substitute. The image has about 1.45 MB. It fits the table that `espflash` writes for a board with 4 MB, where the app gets the rest of the flash, but not the 1 MB app partition of the `partition-table.bin` from the same build.
 
 ### Reproducibility gate
 

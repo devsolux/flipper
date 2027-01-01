@@ -95,6 +95,16 @@ fn credentials_fail_closed() {
     assert!(!security::allowed_origin(Some("null")));
 }
 #[test]
+fn redirects_count_as_failed_connections() {
+    for redirect in [300, 301, 302, 303, 307, 308, 399] {
+        assert!(security::refuse_redirect(redirect) < 0);
+    }
+    // Connected and the errors of the transport stay what they are.
+    for other in [0, -1, 1, 101, 200, 401, 503] {
+        assert_eq!(security::refuse_redirect(other), other);
+    }
+}
+#[test]
 fn readonly_default_and_removed_tools_cannot_execute() {
     let (server, count) = fixture(ToolPolicy::default());
     server.set_enabled(true);

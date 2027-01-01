@@ -79,7 +79,7 @@ See [architecture](docs/ARCHITECTURE.md) and [protocol contracts](docs/PROTOCOL.
 | Purpose | Tools |
 |---|---|
 | Host checks and relay | Rust stable **1.100.1+**, Python **3.12+**, [`uv`](https://docs.astral.sh/uv/), `shellcheck`, a C compiler with ASan/UBSan |
-| Firmware | Espressif `esp` Xtensa Rust toolchain, `ldproxy`, ESP-IDF **v5.3.6** prerequisites |
+| Firmware | Espressif `esp` Xtensa Rust toolchain, `ldproxy`, ESP-IDF **v5.5.7** prerequisites |
 | Companion | Official Flipper firmware SDK with `ufbt`/FBT |
 | Git hook and release checks | `pre-commit`, `gitleaks`, `actionlint`, `zizmor`, `trivy`, `cargo-audit`, `gh`, `jq` |
 

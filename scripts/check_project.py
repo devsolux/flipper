@@ -448,6 +448,16 @@ class ProjectChecks(unittest.TestCase):
                 path.read_text(), r"(?i)updater|check_for_update|soluxhub", path.name
             )
 
+    def test_18_device_network_stays_closed(self) -> None:
+        # Only the device build compiles this. Without IPv6 no address of the board is public, and
+        # without the linker option the WebSocket component follows redirects with the token.
+        self.assertIn("\nCONFIG_LWIP_IPV6=n\n", read("firmware/sdkconfig.defaults"))
+        self.assertIn("#[cfg(esp_idf_lwip_ipv6)]\ncompile_error!(", read("firmware/src/lib.rs"))
+        self.assertIn("-Wl,--wrap=esp_transport_connect", read("firmware/build.rs"))
+        client = read("firmware/src/tunnel/client.rs")
+        self.assertIn("fn __wrap_esp_transport_connect(", client)
+        self.assertRegex(client, r"refuse_redirect\(unsafe \{ __real_esp_transport_connect\(")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

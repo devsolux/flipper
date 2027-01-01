@@ -62,8 +62,8 @@ impl RpcError {
     }
 }
 
-/// MCP's own fields need seven levels. The parser calls itself for each one, which takes 512 bytes of
-/// the stack on the board: 12 levels leave a quarter of the 12 KiB that its tasks have.
+/// MCP's own fields need seven levels. The parser calls itself for each one, which takes about 500
+/// bytes of the stack on the board: 12 levels leave a quarter of the 12 KiB that its tasks have.
 const MAX_NESTING: usize = 12;
 
 /// Counts levels without calling itself. At the first invalid character the count can become wrong,

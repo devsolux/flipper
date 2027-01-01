@@ -13,6 +13,9 @@ pub mod tunnel;
 #[cfg(target_os = "espidf")]
 pub mod wifi;
 
+#[cfg(esp_idf_lwip_ipv6)]
+compile_error!("IPv6 would expose the HTTP server; keep CONFIG_LWIP_IPV6=n in sdkconfig.defaults");
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PROTOCOL_VERSION: &str = "2026-07-28";
 pub const MAX_REQUEST_BYTES: usize = 16 * 1024;

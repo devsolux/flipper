@@ -169,7 +169,7 @@ No Cargo, Rust toolchain, ESP Xtensa toolchain, Flipper SDK or ufbt was availabl
 
 ## Release blockers
 
-- Move to a supported ESP-IDF series: support for 5.3 ends in January 2027, and `docs/BUILD.md` names what has to be solved for 5.4 and later. The builds themselves pass, see the section of 2027-01-01.
+- Test ESP-IDF v5.5.7 on a board, including a relay that answers with a redirect. The builds themselves pass, see the sections of 2027-01-01.
 - Exercise the hardware matrix and failure cases in `docs/BUILD.md`, including actual API/export compatibility, power/memory/stack/flash-partition use, GPIO invariance, file semantics, BLE/native radio lifecycle, TLS validation, WebSocket fragmentation/reconnection/destructor failure, local stop and cable/board/companion loss.
 - Implement and verify any additional Marauder commands needed by the project. **61 of the 62 inventoried commands have no MCP executor in this version.**
 
@@ -365,3 +365,21 @@ The Mac menu got **About Flipper MCP**, and `CHANGELOG.md` uses the headings of 
 | `cargo audit` | **PASS**: no known vulnerability, the same four "unmaintained" notes |
 
 **Not run:** anything on a board, a Flipper or with radio, so the tests on hardware in `docs/BUILD.md` are all open; the Linux and Intel builds; the release workflow.
+
+## Move to ESP-IDF 5.5 — 2027-01-01
+
+ESP-IDF went from v5.3.6 to v5.5.7, because the support for 5.3 ends in January 2027; 5.5 is supported until January 2028. In this series the board could have been reached over IPv6, and the WebSocket component follows redirects with the bearer token. Both are blocked, see `docs/BUILD.md`.
+
+| Check (macOS 27.3, Apple silicon, Rust 1.101.0) | Outcome |
+|---|---|
+| `./scripts/build.sh` and `./scripts/build.sh --marauder` with `esp` 1.100, ESP-IDF v5.5.7 | **PASS** without a warning; images of 1,446,752 and 1,450,032 bytes. Clippy for the device code is clean too |
+| IPv6 in both firmware files | **PASS**: none of seven central IPv6 functions of lwIP is there, and the HTTP server opens an IPv4 socket. The firmware's library refuses to compile when IPv6 is on |
+| Redirects in both firmware files | **PASS**: the only call that connects the WebSocket goes to the firmware's function. Its machine code turns 300 to 399 into an error, and by the component's source the connection then ends without a second request |
+| `components_esp32s2.lock` of this build | Reviewed: only the version of ESP-IDF changed; both components have the hashes of Espressif's registry |
+| Stacks, from the frames in the firmware | One level of JSON takes 480 bytes, 32 less than before; the limit of 12 levels stays |
+| `./scripts/test.sh` | **PASS**: 18/18 structural checks; 7,270 codec assertions; 26 firmware tests; 27 relay tests, 36 and 13 with `tray`; Clippy clean |
+| `make fmt-check`, `make py-lint` | **PASS** |
+
+The first build stopped in a folder under `/private/tmp`, because ESP-IDF compares two spellings of that path; in the repository it passes.
+
+**Not run:** anything on a board, as the owner decided: start, WiFi, mDNS, and a relay that answers with a redirect.
