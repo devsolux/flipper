@@ -27,7 +27,7 @@ COPIES = {
     "README.md": [
         'alt="Version @"',
         "badge/version-@-",
-        "Flipper MCP @ is a source release",
+        "Flipper MCP @ is not validated on hardware",
         "`PING|@`",
     ],
     "UPDATE_REPORT.md": ["Version declarations now use **@**"],

@@ -19,7 +19,7 @@
 ---
 
 > [!IMPORTANT]
-> **Flipper MCP 1.0.0 is a source release, not a hardware-validated binary.** Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally. ESP-IDF/Xtensa firmware builds, Flipper SDK builds and physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
+> **Flipper MCP 1.0.0 is not validated on hardware.** The release contains the relay and its Mac app; you build the firmware and the companion from the source. Structural checks, the C wire-codec sanitizer tests, the Rust host tests and Clippy pass locally, and the firmware and the companion compile. Physical-device tests have **not** been run. Read [VALIDATION.md](VALIDATION.md) before building or flashing.
 
 ## Overview
 
