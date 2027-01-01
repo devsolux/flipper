@@ -1,4 +1,4 @@
-use super::framing::LineDecoder;
+use super::framing::{LineDecoder, MAX_LINE_BYTES};
 use anyhow::{Context, Result};
 use esp_idf_svc::hal::{
     delay::TickType,
@@ -7,6 +7,10 @@ use esp_idf_svc::hal::{
     units::Hertz,
 };
 use std::time::{Duration, Instant};
+
+/// Two of the longest lines. The main loop reads only every 250 ms, in which more than one line can
+/// arrive, and the driver drops what does not fit. Its default is 256 bytes.
+const RX_BUFFER_BYTES: usize = 2 * (MAX_LINE_BYTES + 1);
 
 pub struct UartTransport {
     driver: UartDriver<'static>,
@@ -19,7 +23,9 @@ impl UartTransport {
         rx: impl gpio::InputPin + 'static,
         baud_rate: u32,
     ) -> Result<Self> {
-        let config = uart::config::Config::default().baudrate(Hertz(baud_rate));
+        let config = uart::config::Config::default()
+            .baudrate(Hertz(baud_rate))
+            .rx_fifo_size(RX_BUFFER_BYTES);
         let driver = UartDriver::new(
             uart,
             tx,

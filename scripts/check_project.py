@@ -155,6 +155,13 @@ class ProjectChecks(unittest.TestCase):
         self.assertIn(f'#define WIRE_FILE_ROOT "{root}"', read("flipper-app/wire_codec.h"))
         self.assertIn("MAX_LINE_BYTES: usize = 2047", read("firmware/src/uart/framing.rs"))
         self.assertIn("#define WIRE_MAX_LINE 2047", read("flipper-app/wire_codec.h"))
+        # Both ends hold two whole lines; the default of the board's driver loses long ones.
+        transport = read("firmware/src/uart/transport.rs")
+        self.assertIn("RX_BUFFER_BYTES: usize = 2 * (MAX_LINE_BYTES + 1)", transport)
+        self.assertIn(".rx_fifo_size(RX_BUFFER_BYTES)", transport)
+        self.assertIn(
+            "rx_stream = furi_stream_buffer_alloc(4096, 1)", read("flipper-app/flipper_mcp.c")
+        )
 
     def test_07_configuration_is_complete_and_contains_no_usable_token(self) -> None:
         fields = dict(
