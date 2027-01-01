@@ -35,7 +35,7 @@ Every request carries these headers. All browser `Origin` headers are rejected.
 
 Supported methods are `server/discover`, `tools/list` and `tools/call`. Every result has `resultType: "complete"` and names the server in `_meta`. Discovery declares only the tool capability. It and the tool list may be reused for 60 seconds (`ttlMs`) by the same caller (`cacheScope: "private"`); a tool that was disabled in the meantime is still refused when called.
 
-Request bodies are limited to 16 KiB; tunnel responses are limited to 64 KiB. Results are serialized straight into the HTTP response rather than buffered as another large JSON tree. IDs are bounded strings or integer JSON values; null, fractional and Boolean IDs are rejected. Batch arrays are not supported. Only absent IDs are notifications. MCP defines no client notification over HTTP, so notifications are acknowledged and ignored, including anything that resembles a side-effecting call.
+Request bodies are limited to 16 KiB; tunnel responses are limited to 64 KiB. Results are serialized into the HTTP response through a buffer of 1 KiB rather than built up as another large JSON tree. IDs are bounded strings or integer JSON values; null, fractional and Boolean IDs are rejected. Batch arrays are not supported. Only absent IDs are notifications. MCP defines no client notification over HTTP, so notifications are acknowledged and ignored, including anything that resembles a side-effecting call.
 
 The board checks the headers of direct requests, the relay those of relayed ones, and the board checks the body of both. None of the following reaches the device:
 

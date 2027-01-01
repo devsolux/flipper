@@ -359,6 +359,34 @@ fn invalid_rpc_shapes_are_rejected() {
             .is_none()
     );
 }
+/// Counts writes as the board's HTTP server does: each one becomes a chunk with its own sends.
+#[derive(Default)]
+struct Chunks(Vec<usize>);
+impl std::io::Write for Chunks {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.push(bytes.len());
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+#[test]
+fn answers_leave_in_few_chunks() {
+    let (server, _) = fixture(ToolPolicy::default());
+    server.set_enabled(true);
+    let list = json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    }}});
+    for body in [list.to_string(), "{".into()] {
+        let (mut chunks, mut whole) = (Chunks::default(), Vec::new());
+        server.handle_request_streaming(&body, &mut chunks).unwrap();
+        server.handle_request_streaming(&body, &mut whole).unwrap();
+        assert_eq!(chunks.0.iter().sum::<usize>(), whole.len());
+        assert!(chunks.0.len() <= 1 + whole.len() / 512, "{:?}", chunks.0);
+    }
+}
 #[test]
 fn validation_rejects_injection_and_wrong_types_before_uart() {
     let definitions: Vec<_> = builtin::register_all()

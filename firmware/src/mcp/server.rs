@@ -10,7 +10,7 @@ use crate::{
 use anyhow::Result;
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -205,7 +205,7 @@ impl<T> Cacheable<T> {
         }
     }
 }
-/// Serialize straight into the writer: neither the catalog nor a tool's output is built up as a
+/// Serialize into the writer: neither the catalog nor a tool's output is built up as a
 /// second JSON tree in the board's memory.
 fn write_result(
     writer: &mut impl Write,
@@ -237,8 +237,15 @@ fn write_result(
             result,
         },
     };
-    serde_json::to_writer(writer, &response).map_err(std::io::Error::from)
+    write_json(writer, &response)
 }
 pub fn write_error(writer: &mut impl Write, error: &RpcError) -> std::io::Result<()> {
-    serde_json::to_writer(writer, &error.to_json()).map_err(std::io::Error::from)
+    write_json(writer, &error.to_json())
+}
+/// The serializer writes single characters, and the board's HTTP server sends each write as a chunk
+/// of its own. The small buffer joins them.
+fn write_json(writer: &mut impl Write, value: &impl Serialize) -> std::io::Result<()> {
+    let mut buffer = BufWriter::with_capacity(1024, writer);
+    serde_json::to_writer(&mut buffer, value)?;
+    buffer.flush()
 }
