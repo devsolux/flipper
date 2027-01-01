@@ -383,3 +383,20 @@ ESP-IDF went from v5.3.6 to v5.5.7, because the support for 5.3 ends in January 
 The first build stopped in a folder under `/private/tmp`, because ESP-IDF compares two spellings of that path; in the repository it passes.
 
 **Not run:** anything on a board, as the owner decided: start, WiFi, mDNS, a relay that answers with a redirect, and the log when the upgrade request cannot be sent.
+
+## Release of version 1.0.0 — 2027-01-01
+
+`make release-check` passed for commit `3d01d6f`, and the tag `v1.0.0` points to it. [Run 53162085370](https://github.com/devsolux/flipper/actions/runs/53162085370) built, signed and published the release with 18 files. The published files were downloaded and checked on a Mac with Apple silicon:
+
+| Check | Outcome |
+|---|---|
+| `make release-check`: format, lint, all host tests, relay build, secrets, vulnerabilities, workflow, 24 release tests | **PASS**: no known vulnerability, four "unmaintained" notes as before; every pinned action and tool is the latest release |
+| `shasum -a 256 -c SHA256SUMS` | **PASS** for all eight files |
+| `cosign verify-blob` with the identity of the workflow and this tag | **PASS** for the eight files and `SHA256SUMS` |
+| GitHub attestation | **PASS** for the eight files; by design it does not cover `SHA256SUMS` itself |
+| Mac app and command line program for Apple silicon | **PASS**: version 1.0.0, app ID and signature intact, dated release notes inside, `--version` answers |
+| Linux programs | **PASS**: static, for the right processor |
+
+The Mac programs are signed without a name, because no Apple certificate is set: macOS blocks a copy downloaded with a browser until the user allows it.
+
+**Not run:** the published Intel and Linux programs on this Mac (the workflow started each of them once); the published app's window and menu; anything on a board or a Flipper.
