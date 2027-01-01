@@ -1521,18 +1521,19 @@ static void uart_parse_line(FlipperMcpApp* app, char* line) {
     }
     furi_mutex_acquire(app->data_mutex, FuriWaitForever);
     if(strncmp(line, "STATUS|", 7) == 0) {
-        snprintf(app->status, sizeof(app->status), "%s", line + 7);
+        strlcpy(app->status, line + 7, sizeof(app->status));
         for(char* c = app->status; *c; c++) if(*c == '|') *c = '\n';
         app->log_snapshot_starts = true; // The board resends its whole log after each status.
     } else if(strncmp(line, "TOOLS|", 6) == 0) {
-        snprintf(app->tools, sizeof(app->tools), "%s", line + 6);
+        strlcpy(app->tools, line + 6, sizeof(app->tools));
         for(char* c = app->tools; *c; c++) if(*c == ',') *c = '\n';
     } else if(strncmp(line, "LOG|", 4) == 0 && wire_decode(line + 4)) {
         if(app->log_snapshot_starts) { app->logs[0] = '\0'; app->log_snapshot_starts = false; }
         size_t used = strlen(app->logs), length = strlen(line + 4);
         if(length + 2 < sizeof(app->logs)) {
             if(used + length + 2 >= sizeof(app->logs)) { app->logs[0] = '\0'; used = 0; }
-            snprintf(app->logs + used, sizeof(app->logs) - used, "%s\n", line + 4);
+            memcpy(app->logs + used, line + 4, length);
+            strcpy(app->logs + used + length, "\n");
         }
     } else if(strncmp(line, "ACK|", 4) == 0 && strlen(line + 4) < sizeof(app->ack)) {
         strcpy(app->ack, line + 4); app->ack_received = true;
