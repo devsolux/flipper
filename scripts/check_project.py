@@ -383,6 +383,12 @@ class ProjectChecks(unittest.TestCase):
         self.assertNotRegex(source, r"scanf\([^;]*%[0-9.]*[aefg]")
         # Keyboard modifiers belong in the report's modifier byte, not among the key codes.
         self.assertNotRegex(source, r"HID_KEYBOARD_[LR]_(CTRL|SHIFT|ALT|GUI)")
+        # The firmware crashes when it emulates a tag without a listener, or when it decodes a
+        # remote of these makes without the name of its table file.
+        self.assertRegex(source, r"!nfc_can_emulate\(proto\)(?s:.*)nfc_listener_alloc\(")
+        for remote in ("came_atomo", "alutech_at_4n", "nice_flor_s"):
+            call = f"subghz_environment_set_{remote}_rainbow_table_file_name("
+            self.assertEqual(source.count(call), 1, call)
         # An address goes to the radio from its last byte to its first.
         self.assertIn("wire_parse_address(", source)
 

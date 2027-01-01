@@ -1132,6 +1132,23 @@ static void nfc_scan_cb(NfcScannerEvent event, void* context) {
     }
 }
 
+/* The firmware has a listener for these protocols only. For any other, such as MIFARE DESFire,
+ * nfc_listener_alloc() crashes the whole Flipper. */
+static bool nfc_can_emulate(NfcProtocol protocol) {
+    switch(protocol) {
+    case NfcProtocolIso14443_3a:
+    case NfcProtocolIso14443_4a:
+    case NfcProtocolIso15693_3:
+    case NfcProtocolFelica:
+    case NfcProtocolMfUltralight:
+    case NfcProtocolMfClassic:
+    case NfcProtocolSlix:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static bool cmd_nfc(FlipperMcpApp* app, const char* subcmd, char* result, size_t result_size) {
     if(strncmp(subcmd, "detect", 6) == 0) {
         Nfc* nfc = nfc_alloc();
@@ -1176,6 +1193,13 @@ static bool cmd_nfc(FlipperMcpApp* app, const char* subcmd, char* result, size_t
         }
 
         NfcProtocol proto = nfc_device_get_protocol(device);
+        const char* name = nfc_device_get_protocol_name(proto);
+        if(!nfc_can_emulate(proto)) {
+            snprintf(result, result_size, "The Flipper cannot emulate %s", name ? name : "this tag");
+            nfc_device_free(device);
+            return false;
+        }
+
         Nfc* nfc = nfc_alloc();
         NfcListener* listener = nfc_listener_alloc(
             nfc, proto, nfc_device_get_data(device, proto));
@@ -1184,7 +1208,6 @@ static bool cmd_nfc(FlipperMcpApp* app, const char* subcmd, char* result, size_t
         furi_delay_ms(30000); /* Emulate for 30 seconds */
         nfc_listener_stop(listener);
 
-        const char* name = nfc_device_get_protocol_name(proto);
         snprintf(
             result,
             result_size,
@@ -1395,6 +1418,12 @@ static bool cmd_subghz(FlipperMcpApp* app, const char* subcmd, char* result, siz
 
         SubGhzEnvironment* env = subghz_environment_alloc();
         subghz_environment_set_protocol_registry(env, &subghz_protocol_registry);
+        /* Without a file name, the decoders of CAME Atomo and Alutech AT-4N read address 0 when such a
+         * remote is received, which crashes the whole Flipper. A missing file is harmless. */
+        subghz_environment_set_came_atomo_rainbow_table_file_name(env, SUBGHZ_CAME_ATOMO_DIR_NAME);
+        subghz_environment_set_alutech_at_4n_rainbow_table_file_name(
+            env, SUBGHZ_ALUTECH_AT_4N_DIR_NAME);
+        subghz_environment_set_nice_flor_s_rainbow_table_file_name(env, SUBGHZ_NICE_FLOR_S_DIR_NAME);
 
         SubGhzReceiver* receiver = subghz_receiver_alloc_init(env);
         subghz_receiver_set_filter(receiver, SubGhzProtocolFlag_Decodable);

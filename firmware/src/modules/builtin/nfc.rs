@@ -25,7 +25,7 @@ impl FlipperModule for NfcModule {
             },
             ToolDefinition {
                 name: "nfc_emulate".to_string(),
-                description: "Emulate an NFC tag from a saved file. The Flipper will respond as this tag for 30 seconds when an NFC reader is presented."
+                description: "Emulate an NFC tag from a saved file. The Flipper will respond as this tag for 30 seconds when an NFC reader is presented. Works for ISO 14443-3A and -4A, ISO 15693, FeliCa, MIFARE Ultralight, MIFARE Classic and SLIX; the Flipper cannot emulate others, such as MIFARE DESFire."
                     .to_string(),
                 input_schema: json!({
                     "type": "object",
