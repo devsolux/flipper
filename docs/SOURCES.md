@@ -20,11 +20,11 @@ The supplied earlier inventory identified 47 Flipper source definitions and 62 M
 ## Rust / ESP
 
 - [ESP Rust toolchain installation guidance](https://docs.esp-rs.org/book/installation/index.html)
-- [esp-idf-svc 0.51 WebSocket client implementation](https://github.com/esp-rs/esp-idf-svc/blob/v0.51.0/src/ws/client.rs)
-- [esp-idf-svc 0.51 HTTP server implementation](https://github.com/esp-rs/esp-idf-svc/blob/v0.51.0/src/http/server.rs)
-- [esp-idf-hal 0.45 UART implementation](https://github.com/esp-rs/esp-idf-hal/blob/v0.45.0/src/uart.rs)
-- [esp-idf-sys build options and managed-component metadata](https://github.com/esp-rs/esp-idf-sys/blob/v0.36.1/BUILD-OPTIONS.md)
-- [Axum 0.7.9 WebSocket bounds](https://docs.rs/axum/0.7.9/axum/extract/ws/struct.WebSocketUpgrade.html)
+- [esp-idf-svc 0.54 WebSocket client implementation](https://github.com/esp-rs/esp-idf/blob/esp-idf-svc-v0.54.3/esp-idf-svc/src/ws/client.rs)
+- [esp-idf-svc 0.54 HTTP server implementation](https://github.com/esp-rs/esp-idf/blob/esp-idf-svc-v0.54.3/esp-idf-svc/src/http/server.rs)
+- [esp-idf-hal 0.48 UART implementation](https://github.com/esp-rs/esp-idf/blob/esp-idf-hal-v0.48.1/esp-idf-hal/src/uart.rs)
+- [esp-idf-sys build options and managed-component metadata](https://github.com/esp-rs/esp-idf/blob/esp-idf-sys-v0.39.1/esp-idf-sys/BUILD-OPTIONS.md)
+- [Axum 0.8 WebSocket bounds](https://docs.rs/axum/0.8/axum/extract/ws/struct.WebSocketUpgrade.html)
 
 These references were used to inspect callback, timeout, write and managed-component interfaces. They are not substitutes for compiling the source on the target toolchain.
 

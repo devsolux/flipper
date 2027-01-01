@@ -314,7 +314,7 @@ audit-unschedule:
 #                   (.embuild), ESP managed components, Flipper SDK (.ufbt), generated
 #                   sdkconfig, the git hook from make setup and the launchd agent
 #                   from make audit-schedule
-# Both keep source, lock files (Cargo.lock, uv.lock, ESP dependencies.lock), local
+# Both keep source, lock files (Cargo.lock, uv.lock, components_esp32s2.lock), local
 # configuration (config/config.txt, config/relay.env, .env) and logs. Shared per-user
 # toolchains (rustup, the esp toolchain, ~/.cargo, the uv cache) are never touched.
 # -----------------------------------------------------------------------------
